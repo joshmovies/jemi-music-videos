@@ -85,12 +85,12 @@ function readCode(c) {
 }
 /* the same singer's progress is joined; somebody else's replaces what is here, after asking */
 function takeIn(n) {
-  if (begun() && n.name.toLowerCase() !== S.name.toLowerCase()) { if (!confirm(`This is ${n.name}'s progress. Replace ${S.name}'s progress on this phone with it?`)) return false; forget(); S = n; }
+  if (begun() && n.name.toLowerCase() !== S.name.toLowerCase()) { if (!confirm(`This is ${n.name}'s progress. Replace ${S.name}'s progress on this phone with it?`)) return false; forget(); Takes.clear().catch(() => { }); S = n; }
   else S = { ...State.merge(S, n, ANY), alarm: S.alarm };
   save(); return true;
 }
 
-const VERSION = '1.5';
+const VERSION = '1.6';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -107,7 +107,7 @@ async function sync() {
   if (!acct || syncing || !S.name) return; clearTimeout(syncT); syncing = true; dirty = false; const key = acct.key; let ok = false;
   try {
     const j = await api('sync', { key, state: S, tz: TZ });
-    if (acct && acct.key === key) { const was = JSON.stringify(State.clean(S, ANY)); S = { ...State.merge(S, j.state, ANY), alarm: S.alarm }; store(); note(); acct.at = Date.now(); keepAcct(); ok = true; if (JSON.stringify(State.clean(S, ANY)) !== was && ['today', 'learn', 'progress', 'league'].includes(screen)) go(screen); if (screen === 'account') go('account'); }
+    if (acct && acct.key === key) { const was = JSON.stringify(State.clean(S, ANY)); S = { ...State.merge(S, j.state, ANY), alarm: S.alarm }; store(); note(); acct.at = Date.now(); keepAcct(); ok = true; if (JSON.stringify(State.clean(S, ANY)) !== was && !playing && ['today', 'learn', 'progress', 'league'].includes(screen)) go(screen); if (screen === 'account') go('account'); }
   } catch (e) { dirty = true; if (e.why === 'signin' && acct && acct.key === key) { forget(); toast(SAY.signin); } }
   syncing = false; if (ok && dirty) queueSync();
 }
@@ -180,7 +180,7 @@ const Screens = {
     ${installed() ? '' : `<h3 class="sh">The app</h3><div class="sets">${line('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>', 'Put it on your Home Screen', '', 'install')}</div>`}
     <p class="sm mute" style="text-align:center;margin-top:20px">MusicMentor by JEMI. Version ${VERSION}</p>`, { tab: 'settings' });
     $('#st').addEventListener('change', e => { if (!e.target.value) return; const had = S.alarm; S.time = e.target.value; mine(); go('settings'); toast(acct && acct.push ? 'Lessons and your reminder are now at ' + clock(S.time) : had && had !== S.time ? 'Lessons now open at ' + clock(S.time) + '. Change your alarm too.' : 'Lessons now open at ' + clock(S.time)); });
-    on('#wipe', () => { if (confirm(acct ? 'Delete everything on this phone and sign out? Your online copy stays, so you can sign in again.' : 'Delete your lessons, scores and points from this phone? This cannot be undone.')) { const k = acct && acct.key; remindOff().catch(() => { }).then(() => k && api('out', { key: k }).catch(() => { })); forget(); S = fresh(); disk.set('', null); go('welcome'); } });
+    on('#wipe', () => { if (confirm(acct ? 'Delete everything on this phone, recordings included, and sign out? Your lessons, scores and points stay online, so you can sign in again.' : 'Delete your lessons, scores, points and recordings from this phone? This cannot be undone.')) { const k = acct && acct.key; remindOff().catch(() => { }).then(() => k && api('out', { key: k }).catch(() => { })); forget(); Takes.clear().catch(() => { }); S = fresh(); disk.set('', null); go('welcome'); } });
   },
   install() {
     const st = isIOS ? ['Tap the <strong>Share</strong> button in Safari.', 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Open MusicMentor from the new icon.'] : ['Open your browser menu.', 'Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.', 'Open MusicMentor from the new icon.'];
@@ -364,7 +364,16 @@ const Screens = {
     show(`<div class="row between" style="align-items:flex-start"><div class="grow"><h1>Your progress</h1><p class="say">${S.takes.length ? S.takes.length + (S.takes.length > 1 ? ' takes so far.' : ' take so far.') : 'Your first take is waiting.'}</p></div><img src="art/av_${S.face}.webp" width="64" height="64" alt=""></div>
     <div class="stack" style="margin-top:16px"><div class="box card"><h3 style="margin-bottom:10px">Practice scores</h3>${ch}</div><div class="three"><div class="mint"><span class="sm">Best score</span><b>${b || '–'}</b></div><div class="pink"><span class="sm">Streak</span><b>${streak()}</b></div><div class="mint"><span class="sm">Lessons</span><b>${cur()}/${LESSONS.length}</b></div></div>
     <button class="box deep" data-go="range" style="padding:16px 18px;border-radius:var(--rough);background:var(--deep);color:var(--cream)"><span class="sm">Comfortable range</span><span class="big" style="display:block;font-size:34px;margin-top:4px">${S.range && !S.range.est ? Voice.noteName(S.range.lo) + ' to ' + Voice.noteName(S.range.hi) : 'Measure it'}</span></button>
-    ${S.takes.length ? `<div><h3 style="margin-bottom:6px">Last takes</h3>${S.takes.slice(-5).reverse().map(t => `<div class="row between" style="min-height:44px;border-bottom:1.5px dashed #CDBFA5"><span>${exName(t.x)}</span><span class="row"><span class="sm mute">${t.d === day() ? 'Today' : new Date(t.d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><b class="hand" style="font-weight:400;font-size:24px;width:36px;text-align:right">${t.s}</b></span></div>`).join('')}</div>` : `<button class="btn" data-go="practise">Practise now ${ARROW}</button>`}</div>`, { tab: 'progress' });
+    ${S.takes.length ? `<div><h3 style="margin-bottom:6px">Last takes</h3>${S.takes.slice(-5).reverse().map(t => `<div class="tk"><span class="slot" data-slot="${t.t}"></span><span class="grow">${exName(t.x)}<br><span class="sm mute">${dated(t.d)}</span></span><b class="hand">${t.s}</b></div>`).join('')}<div id="allrec"></div></div>` : `<button class="btn" data-go="practise">Practise now ${ARROW}</button>`}</div>`, { tab: 'progress' });
+    if (S.takes.length) Takes.all().then(k => { if (screen !== 'progress' || !k.length) return; const near = k.filter(o => $(`[data-slot="${o.t}"]`)); near.forEach(o => { $(`[data-slot="${o.t}"]`).innerHTML = playBtn(o.t, exName(o.x) + ', ' + o.s); }); players(near); $('#allrec').innerHTML = '<button class="btn line" data-go="recordings" style="margin-top:14px">Hear how far you have come</button>'; }).catch(() => { });
+  },
+  recordings() {
+    show(`${back('progress')}<h1 style="font-size:36px">Your recordings</h1><p class="mute" style="margin:12px 0 18px">For each exercise we keep your first take, your best and your last 3. They stay on this phone and never go online.</p><div id="rl"></div>`, { bare: true });
+    Takes.all().then(k => {
+      if (screen !== 'recordings') return; const ids = [...Voice.EX.map(e => e.id), 'free'].filter(x => k.some(o => o.x === x));
+      $('#rl').innerHTML = ids.length ? ids.map(x => { const l = Takes.pick(k.filter(o => o.x === x)); return `<h3 class="sh">${exName(x)}</h3>${l.map(o => `<div class="tk">${playBtn(o.t, exName(x) + ', ' + dated(o.d) + ', ' + o.s)}<span class="grow">${dated(o.d)}${o.first ? ' <i class="tag">First</i>' : ''}${o.best ? ' <i class="tag b">Best</i>' : ''}</span><b class="hand">${o.s}</b><button class="bin" data-x="${o.t}" aria-label="Delete this recording">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 22, 2.1)}</button></div>`).join('')}`; }).join('') : `<p>Nothing here yet. Sing something and it will be kept for you.</p><button class="btn" data-go="practise" style="margin-top:16px">Practise now ${ARROW}</button>`;
+      const halt = players(k); view.querySelectorAll('[data-x]').forEach(b => on(b, async () => { halt(); if (!confirm('Delete this recording? Its score stays.')) return; try { await Takes.remove(+b.dataset.x); } catch (e) { toast('That did not work. Try again.'); } if (screen === 'recordings') go('recordings'); }));
+    }).catch(() => { if (screen === 'recordings') $('#rl').innerHTML = '<p>This phone is not letting us keep recordings. Turn off Private Browsing.</p>'; });
   },
   league() {
     const r = [['Lesson finished', 10], ['Test passed', 10], ['Practice take, up to 5 a day', 5], ['Beat your best score', 15]];
@@ -372,6 +381,18 @@ const Screens = {
   }
 };
 const exName = id => id === 'free' ? 'Your own song' : (Voice.EX.find(e => e.id === id) || { title: 'Practice' }).title;
+const dated = d => d === day() ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.slice(0, 4) === day().slice(0, 4) ? {} : { year: 'numeric' }) });
+/* play buttons: the sound is loaded before the tap, because an iPhone only plays sound straight after one */
+const PLAY = '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2.5l12 7.5-12 7.500z"/></svg>'.replace('7.500', '7.5'), PAUSE = '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>';
+let playing = null;
+function players(list) {
+  const urls = {}, au = new Audio(); list.forEach(k => { urls[k.t] = URL.createObjectURL(new Blob([k.buf], { type: k.type })); });
+  const face = () => view.querySelectorAll('[data-p]').forEach(b => { const me = b.dataset.p === playing; b.innerHTML = me ? PAUSE : PLAY; b.setAttribute('aria-pressed', me); });
+  const halt = () => { au.pause(); playing = null; face(); }; au.onended = halt; au.onerror = () => { if (playing) { halt(); toast('This recording would not play.'); } };
+  view.querySelectorAll('[data-p]').forEach(b => on(b, () => { const t = b.dataset.p; if (playing === t) return halt(); au.pause(); playing = t; au.src = urls[t]; au.play().catch(() => { if (playing === t) { halt(); toast('This recording would not play.'); } }); face(); }));
+  leave = () => { au.onerror = null; au.pause(); playing = null; Object.values(urls).forEach(u => URL.revokeObjectURL(u)); }; face(); return halt;
+}
+const playBtn = (t, n) => `<button class="play" data-p="${t}" aria-label="Play ${esc(n)}">${PLAY}</button>`;
 /* the next exercise: the first not yet scored 70, else the lowest best score */
 function nextEx() { return Voice.EX.find(e => (S.best[e.id] || 0) < 70) || [...Voice.EX].sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
 function noMic(e) {
@@ -384,11 +405,12 @@ function result(id, r, blob) {
   if (!r.ok) { show(`${back('practise')}<h1 style="font-size:34px;margin-top:10px">We could not hear enough singing.</h1><div class="stack" style="margin:16px 0 24px;gap:10px"><p class="li">Move away from noise, fans and generators.</p><p class="li">Hold the phone about a hand's length from your mouth.</p><p class="li">Sing on "ah" all the way through.</p></div><button class="btn" data-go="${again}">Try again ${ARROW}</button>`, { bare: true }); return; }
   const prev = S.best[id], better = prev !== undefined && r.score > prev, n = S.takes.filter(t => t.d === day()).length; let pts = 0;
   if (n < 5) { earn(5); pts += 5; } if (better) { earn(15); pts += 15; }
-  S.best[id] = Math.max(prev || 0, r.score); S.takes.push({ t: Date.now(), d: day(), x: id, s: r.score }); if (S.takes.length > 300) S.takes.shift(); save();
+  S.best[id] = Math.max(prev || 0, r.score); const tid = Date.now(); S.takes.push({ t: tid, d: day(), x: id, s: r.score }); if (S.takes.length > 300) S.takes.shift(); save();
   const lab = v => v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 55 ? 'Fair' : v >= 30 ? 'Weak' : 'Poor', col = v => v >= 75 ? 'mint' : v >= 55 ? 'sun' : 'pink', p = r.parts;
   const head = r.score >= 90 ? ['That was clean.', 'Now do it again.'] : r.score >= 75 ? ['Good take.', 'Fix one thing.'] : r.score >= 55 ? ['Some of it is working.', 'Not all of it.'] : r.score >= 30 ? ['Not there yet.', 'Be patient with it.'] : ['This was out of tune.', 'Slow down and listen first.'];
   const bars = r.notes.length > 1 ? `<div class="box card" style="padding:14px 16px"><h3>Note by note</h3><p class="sm mute" style="margin:2px 0 8px">Middle is in tune. Left is flat, right is sharp.</p>${r.notes.map(n => `<div class="nb"><b>${Voice.solfa(n.s)}</b><span class="tr">${n.c === null ? '' : `<i class="l${n.level}" style="left:${50 + Math.max(-46, Math.min(46, n.c / 150 * 46))}%"></i>`}</span><span class="sm">${n.say}</span></div>`).join('')}</div>` : '';
-  const url = blob ? URL.createObjectURL(blob) : null; leave = () => { url && URL.revokeObjectURL(url); };
+  const url = blob && blob.size ? URL.createObjectURL(blob) : null;
+  if (url) Takes.add({ t: tid, x: id, s: r.score, d: day() }, blob).then(() => 'Saved on this phone. You can hear it again under Progress.', () => 'This phone could not keep the recording, so listen before you leave this page.').then(m => { const e = $('#kept'); if (e) e.textContent = m; }); leave = () => { url && URL.revokeObjectURL(url); };
   const third = p.timing === null ? ['Breath', p.breath] : ['Timing', p.timing];
   show(`<div class="score"><div style="padding-bottom:18px" class="grow">${back('practise')}<p class="big pop" style="transform-origin:left">${r.score}</p><p class="sm" style="margin-top:6px">out of 100${better ? `, up ${r.score - prev} on your best` : prev !== undefined ? `. Your best is ${S.best[id]}` : ''}</p></div><img src="art/chioma_sing.webp" alt=""></div>
   <div class="stack" style="padding-top:16px;gap:14px"><div><h2 style="font-size:30px">${head[0]}</h2><p class="hand" style="font-size:25px;color:var(--orange);line-height:1.1;margin-top:2px">${head[1]}${pts ? ` <span style="color:var(--teal);white-space:nowrap">+${pts} points</span>` : ''}</p></div>
@@ -396,7 +418,7 @@ function result(id, r, blob) {
   ${url ? `<audio controls src="${url}" style="width:100%;height:44px" aria-label="Your recording"></audio>` : ''}
   <p style="font-size:17px;line-height:1.45">${esc(r.verdict)}</p>${bars}${r.good ? `<div class="pt">${TICK}<p>${esc(r.good)}</p></div>` : ''}${r.fix ? `<div class="pt">${BANG}<p>At <b>${r.fix.when}</b>: ${esc(r.fix.text)}</p></div>` : ''}
   <div class="box sun"><p class="hand" style="font-size:23px">Your drill</p><p style="margin:2px 0 12px">${esc(r.drill)}</p><button class="btn" data-go="${r.easier ? 'sing/' + r.easier : again}">${r.easier ? 'Start with ' + exName(r.easier) : 'Sing it again'} ${ARROW}</button>${r.easier ? `<button class="link" data-go="${again}" style="color:var(--ink)">Sing this one again</button>` : ''}</div>
-  <button class="link" data-go="${nextEx().id === id || id === 'free' ? 'practise' : 'sing/' + nextEx().id}">${nextEx().id === id || id === 'free' ? 'Choose another exercise' : 'Next: ' + nextEx().title}</button><p class="sm mute" style="text-align:center">Your recording stays on this phone and is deleted when you leave this page.</p></div>`, { bare: true });
+  <button class="link" data-go="${nextEx().id === id || id === 'free' ? 'practise' : 'sing/' + nextEx().id}">${nextEx().id === id || id === 'free' ? 'Choose another exercise' : 'Next: ' + nextEx().title}</button><p class="sm mute" style="text-align:center">${url ? '<span id="kept">Saving your recording…</span>' : ''}</p></div>`, { bare: true });
 }
 
 /* ---- live graphs ---- */

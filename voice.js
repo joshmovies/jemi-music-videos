@@ -83,7 +83,7 @@ const Voice = (() => {
   function startRec() {
     chunks = []; rec = null;
     if (!window.MediaRecorder) return;
-    try { rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } catch (e) { rec = null; }
+    try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 96000 }); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } catch (e) { rec = null; }
   }
   const stopRec = () => new Promise(ok => {
     if (!rec || rec.state === 'inactive') return ok(null);
