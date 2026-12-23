@@ -1,4 +1,4 @@
-/* MusicMentor backend. Runs in Joshua's Google Apps Script. State.gs is a copy of state.js from the app.
+/* MusicMentor backend. Runs in Joshua's Google Apps Script. paste.gs is state.js plus this file: run build.sh, then paste it in.
    First time: run setup(). Update: Deploy > Manage deployments > Edit > New version (never a new deployment). */
 const COLS = ['Email', 'Name', 'Lessons passed', 'Points this week', 'Points in all', 'Streak', 'Best score', 'Last sang', 'Reminder time', 'Time zone', 'Joined', 'Last seen', 'Progress data (do not edit)'];
 const DATA = COLS.length, P = PropertiesService.getScriptProperties();

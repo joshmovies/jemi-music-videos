@@ -1,5 +1,5 @@
 /* One singer's progress: checking it, joining two copies of it, and totals.
-   The app and the backend run this same file (the backend keeps it as State.gs), so change both together.
+   The app and the backend run this same file (see backend/build.sh), so update both together.
    Points are counted per phone and per day, so joining two phones never loses or doubles a point. */
 'use strict';
 const State = (() => {
