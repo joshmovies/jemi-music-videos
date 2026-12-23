@@ -22,11 +22,11 @@ module.exports = function make() {
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() { } }) }) }) },
     MailApp: { getRemainingDailyQuota: () => quota, sendEmail: m => { mail.push(m); quota--; } },
     ContentService: { MimeType: {}, createTextOutput: t => ({ setMimeType: () => t }) },
-    UrlFetchApp: { fetchAll: r => r.map(q => { pushes.push(q); return { getResponseCode: () => pushCode }; }) },
+    UrlFetchApp: { fetch: (u, o) => api.ai(u, o), fetchAll: r => r.map(q => { pushes.push(q); return { getResponseCode: () => pushCode }; }) },
     Utilities: { DigestAlgorithm: {}, computeDigest: (_, b) => sb(crypto.createHash('sha256').update(Buffer.from(b)).digest()), newBlob: s => ({ getBytes: () => sb(Buffer.from(s)) }), base64EncodeWebSafe: b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'), getUuid: () => crypto.randomUUID(),
       formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value])); return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute); } } };
   vm.createContext(ctx); const R = path.join(__dirname, '..');
-  vm.runInContext(fs.readFileSync(R + '/state.js', 'utf8') + '\n' + fs.readFileSync(R + '/backend/Code.gs', 'utf8') + '\nthis.X={setup,remind,jwt_,EC};', ctx);
-  const api = { props, cache, mail, pushes, books, errors: [], post: o => JSON.parse(ctx.doPost({ postData: { contents: typeof o === 'string' ? o : JSON.stringify(o) } })), skip: ms => { clock += ms; }, now: () => D.now(), quota: q => { quota = q; }, pushCode: c => { pushCode = c; }, X: ctx.X, sheet: n => books[Object.keys(books)[0]].getSheetByName(n).d };
+  vm.runInContext(fs.readFileSync(R + '/state.js', 'utf8') + '\n' + fs.readFileSync(R + '/coach.js', 'utf8') + '\n' + fs.readFileSync(R + '/backend/Code.gs', 'utf8') + '\nthis.X={setup,remind,jwt_,EC,sound_};', ctx);
+  const api = { ai: () => ({ getResponseCode: () => 503 }), props, cache, mail, pushes, books, errors: [], post: o => JSON.parse(ctx.doPost({ postData: { contents: typeof o === 'string' ? o : JSON.stringify(o) } })), skip: ms => { clock += ms; }, now: () => D.now(), quota: q => { quota = q; }, pushCode: c => { pushCode = c; }, X: ctx.X, sheet: n => books[Object.keys(books)[0]].getSheetByName(n).d };
   ctx.X.setup(); return api;
 };

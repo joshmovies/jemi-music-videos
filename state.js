@@ -7,7 +7,7 @@ const State = (() => {
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b;
   const isDay = d => /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d), isEx = x => /^[a-z]{1,12}$/.test(x), isTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const newDev = () => { let s = ''; while (s.length < 6) s += Math.floor(Math.random() * 36).toString(36); return s; };
-  const fresh = () => ({ name: '', face: 'chioma', time: '19:00', upd: 0, range: null, lessons: {}, takes: [], pts: {}, best: {}, rub: RUB });
+  const fresh = () => ({ name: '', face: 'chioma', time: '19:00', upd: 0, range: null, lessons: {}, takes: [], pts: {}, best: {}, rub: RUB, league: 0 });
 
   /* takes anything, gives back only what is valid */
   function clean(o, nowMs) {
@@ -16,22 +16,33 @@ const State = (() => {
     if (FACES.includes(o.face)) n.face = o.face;
     if (isTime(o.time)) n.time = o.time;
     if (num(o.upd, 0, late)) n.upd = o.upd;
+    if (o.league) n.league = 1;
     const r = o.range; if (r && num(r.lo, 24, 96) && num(r.hi, 24, 96) && r.hi > r.lo) { n.range = { lo: r.lo, hi: r.hi }; if (r.est) n.range.est = 1; }
     for (const i of Object.keys(o.lessons || {})) { const l = o.lessons[i]; if (/^\d{1,3}$/.test(i) && l && num(l.passed, 1, late)) n.lessons[i] = { passed: l.passed, score: num(l.score, 0, 3) ? l.score : 2 }; }
     if (o.rub === RUB) {   /* scores from an older marking system are not comparable, so they are left behind */
       for (const x of Object.keys(o.best || {})) if (isEx(x) && num(o.best[x], 0, 100)) n.best[x] = o.best[x];
-      for (const t of Array.isArray(o.takes) ? o.takes : []) if (t && num(t.t, 1, late) && isDay(t.d) && isEx(t.x) && num(t.s, 0, 100)) n.takes.push({ t: t.t, d: t.d, x: t.x, s: t.s });
+      for (const t of Array.isArray(o.takes) ? o.takes : []) if (t && num(t.t, 1, late) && isDay(t.d) && isEx(t.x) && num(t.s, 0, 100)) n.takes.push(take(t));
       n.takes = tidy(n.takes);
     }
     for (const v of Object.keys(o.pts || {}).slice(0, 30)) if (/^[a-z0-9]{1,8}$/.test(v)) for (const d of Object.keys(o.pts[v] || {})) if (isDay(d) && num(o.pts[v][d], 0, 5000)) (n.pts[v] = n.pts[v] || {})[d] = Math.round(o.pts[v][d]);
     return n;
   }
-  function tidy(takes) { const seen = {}; return takes.filter(t => { const k = t.t + t.x; if (seen[k]) return false; return seen[k] = true; }).sort((a, b) => a.t - b.t).slice(-300); }
+  /* c: how far each note was, in cents (999 = not heard). p: pitch, steady, breath, timing (-1 = not marked). The coach's note needs both */
+  function take(t) {
+    const k = { t: t.t, d: t.d, x: t.x, s: t.s }, ints = (a, n, lo, hi) => Array.isArray(a) && a.length <= n && a.every(v => num(v, lo, hi));
+    if (ints(t.p, 4, -1, 100) && t.p.length === 4) { k.p = t.p.map(Math.round); if (ints(t.c, 16, -2400, 2400) && t.c.length) k.c = t.c.map(Math.round); }
+    return k;
+  }
+  /* one of each, oldest first, the last 300; note details are kept for the last 60 only */
+  function tidy(takes) {
+    const by = {}; takes.forEach(t => { const k = t.t + t.x; if (!by[k] || !by[k].p) by[k] = t; });
+    const l = Object.keys(by).map(k => by[k]).sort((a, b) => a.t - b.t).slice(-300); return l.map((t, i) => i < l.length - 60 && t.p ? { t: t.t, d: t.d, x: t.x, s: t.s } : t);
+  }
 
   /* joins two copies: nothing earned is ever dropped; name, face, time and range come from the newer copy */
   function merge(a, b, nowMs) {
     const n = clean(a, nowMs), m = clean(b, nowMs), s = (m.upd > n.upd && m.name) || !n.name ? m : n, o = s === m ? n : m;
-    const r = { ...fresh(), name: s.name, face: s.face, time: s.time, upd: Math.max(n.upd, m.upd), range: s.range || o.range };
+    const r = { ...fresh(), name: s.name, face: s.face, time: s.time, upd: Math.max(n.upd, m.upd), range: s.range || o.range, league: s.league };
     for (const q of [n, m]) {
       for (const i of Object.keys(q.lessons)) { const x = r.lessons[i], y = q.lessons[i]; r.lessons[i] = x ? { passed: Math.min(x.passed, y.passed), score: Math.max(x.score, y.score) } : { ...y }; }
       for (const x of Object.keys(q.best)) r.best[x] = Math.max(r.best[x] || 0, q.best[x]);

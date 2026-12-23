@@ -1,10 +1,10 @@
-/* MusicMentor backend. Runs in Joshua's Google Apps Script. paste.gs is state.js plus this file: run build.sh, then paste it in.
+/* MusicMentor backend. Runs in Joshua's Google Apps Script. paste.gs is state.js, coach.js and this file: run build.sh, then paste it in.
    First time: run setup(). Update: Deploy > Manage deployments > Edit > New version (never a new deployment). */
-const COLS = ['Email', 'Name', 'Lessons passed', 'Points this week', 'Points in all', 'Streak', 'Best score', 'Last sang', 'Reminder time', 'Time zone', 'Joined', 'Last seen', 'Progress data (do not edit)'];
-const DATA = COLS.length, P = PropertiesService.getScriptProperties();
-const TABS = { Singers: COLS, 'Sign-ins': ['Key', 'Email', 'Since', 'Last used'], Phones: ['Address', 'Email', 'Since', 'Last reminder', 'Failures'] };
+const COLS = ['Email', 'Name', 'Lessons passed', 'Points this week', 'Points in all', 'Streak', 'Best score', 'Last sang', 'Reminder time', 'Time zone', 'Joined', 'Last seen', 'Progress data (do not edit)', 'In the league'];
+const DATA = 13, WIDE = COLS.length, P = PropertiesService.getScriptProperties();
+const TABS = { Singers: COLS, 'Sign-ins': ['Key', 'Email', 'Since', 'Last used'], Phones: ['Address', 'Email', 'Since', 'Last reminder', 'Failures'], Winners: ['Week starting', 'League', 'Place', 'Name', 'Email', 'Points'] };
 const APP = 'https://joshmovies.github.io/jemi-music-videos/';
-const DAILY_CODES = 40, KEEP_MAIL = 30;
+const DAILY_CODES = 40, KEEP_MAIL = 30, GROUP = 25, OPEN = 3, DAY_CAP = 150, AI_DAY = 60;
 
 function setup() {
   let id = P.getProperty('SHEET'), ss;
@@ -43,7 +43,7 @@ const ACTIONS = {
       const n = +(c.get('n' + k) || 0), day = 'd' + today_('UTC'), all = +(P.getProperty(day) || 0);
       if (n >= 4) stop_('slow'); if (all >= DAILY_CODES || MailApp.getRemainingDailyQuota() <= KEEP_MAIL) stop_('full');
       c.put('n' + k, String(n + 1), 3600);
-      if (!all) P.getKeys().filter(x => /^d\d{4}-/.test(x) && x !== day).forEach(x => P.deleteProperty(x));
+      if (!all) P.getKeys().filter(x => /^d\d{4}-/.test(x) && x.slice(0, 11) !== day).forEach(x => P.deleteProperty(x));
       P.setProperty(day, String(all + 1));
     });
     const code = String(1e6 + Number(BigInt('0x' + hex_(rand_())) % BigInt(1000000))).slice(1);
@@ -74,9 +74,26 @@ const ACTIONS = {
     if (!rows_(tab_('Phones'), 2).some(x => x[0] === u && x[1] === m)) stop_('nophone');
     const code = send_([u])[0]; if (code < 200 || code > 299) { console.warn('test push ' + code); stop_('push'); } return {};
   },
+  /* this week's table for the singer's league, and last week's top 3 */
+  league: q => {
+    const me = hash_(who_(q)).slice(0, 12), all = board_(), i = all.findIndex(x => x.id === me), g = i < 0 ? 0 : Math.floor(i / GROUP), last = JSON.parse(P.getProperty('LAST') || '{}');
+    if (i < 0 || all.length < OPEN) return { in: i >= 0, count: all.length, open: OPEN };
+    const list = all.slice(g * GROUP, (g + 1) * GROUP).sort((a, b) => b.p - a.p || a.n.localeCompare(b.n)).map(x => ({ n: x.n, f: x.f, p: x.p, ...(x.id === me ? { me: 1 } : {}) }));
+    return { in: true, count: all.length, open: OPEN, list, last: (last.top || {})[g] || [] };
+  },
+  /* puts the coach's note in warmer words. The facts come from the saved takes, never from the request, and no name is sent */
+  coach: q => {
+    const m = who_(q), key = P.getProperty('GEMINI'), c = CacheService.getScriptCache(); if (!key) return {};
+    const sh = tab_('Singers'), r = row_(sh, m); if (!r) return {};
+    const f = Coach.note(State.clean(JSON.parse(sh.getRange(r, DATA).getValue() || '{}'))); if (!f.id || f.id === 'none') return {};
+    const k = 'a' + hash_(m + f.h + f.why), hit = c.get(k); if (hit) return { id: f.id, why: f.why, text: hit };
+    const day = 'd' + today_('UTC') + 'ai', n = +(P.getProperty(day) || 0), mine = 'b' + hash_(m), used = +(c.get(mine) || 0); if (n >= AI_DAY || used >= 3) return {};
+    P.setProperty(day, String(n + 1)); c.put(mine, String(used + 1), 21600);
+    const text = ai_(key, f); if (!text) return {}; c.put(k, text, 21600); return { id: f.id, why: f.why, text };
+  },
   out: q => { who_(q); return locked_(() => { const sh = tab_('Sign-ins'), h = hash_(q.key), r = row_(sh, h); if (r) sh.deleteRow(r); CacheService.getScriptCache().remove('k' + h); return {}; }); },
   /* removes the singer's row, sign-ins and phones */
-  erase: q => { const m = who_(q); return locked_(() => { for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1]]) { const sh = tab_(n), r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } return {}; }); }
+  erase: q => { const m = who_(q); return locked_(() => { for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1], ['Winners', 4]]) { const sh = tab_(n), r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } return {}; }); }
 };
 
 /* ---- the sheet ---- */
@@ -89,11 +106,12 @@ function locked_(f) { const l = LockService.getScriptLock(); if (!l.tryLock(2000
 const tz_ = z => { try { Utilities.formatDate(new Date(), String(z), 'HH'); return /^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(z) ? z : 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } };
 const today_ = z => Utilities.formatDate(new Date(), z, 'yyyy-MM-dd'), stamp_ = () => Utilities.formatDate(new Date(), 'Africa/Lagos', 'yyyy-MM-dd HH:mm');
 function keep_(m, state, zone) {
-  const sh = tab_('Singers'), r = row_(sh, m), old = r ? sh.getRange(r, 1, 1, DATA).getValues()[0] : null, z = tz_(zone);
+  const sh = tab_('Singers'), r = row_(sh, m), old = r ? sh.getRange(r, 1, 1, WIDE).getValues()[0] : null, z = tz_(zone);
   let had = null; if (old && old[DATA - 1]) had = JSON.parse(old[DATA - 1]);   /* unreadable data stops here, so it is never overwritten */
   const s = had ? State.merge(had, state) : State.clean(state), t = State.stats(s, today_(z)), json = JSON.stringify(s); if (json.length > 49000) stop_('big');
-  const line = [m, s.name, String(t.done), String(t.week), String(t.total), String(t.streak), String(t.best), t.last, s.time, z, old ? String(old[10]) : stamp_(), stamp_(), json];
-  if (r) sh.getRange(r, 1, 1, DATA).setValues([line]); else put_(sh, line);
+  const line = [m, s.name, String(t.done), String(t.week), String(t.total), String(t.streak), String(t.best), t.last, s.time, z, old ? String(old[10]) : stamp_(), stamp_(), json, s.league ? 'yes' : ''];
+  if (String(old ? old[WIDE - 1] : '') !== line[WIDE - 1]) CacheService.getScriptCache().remove('board');
+  if (r) sh.getRange(r, 1, 1, WIDE).setValues([line]); else put_(sh, line);
   return s;
 }
 
@@ -107,8 +125,44 @@ function who_(q) {
 }
 const push_ = u => { u = String(u || ''); if (u.length > 700 || !/^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\/[^\s]+$/.test(u)) stop_('bad'); return u; };
 
+/* ---- the weekly league: singers who chose to join, by points earned since Monday ---- */
+const joined_ = () => { const sh = tab_('Singers'), n = sh.getLastRow() - 1; return n < 1 ? [] : sh.getRange(2, 1, n, WIDE).getValues().filter(r => r[WIDE - 1] === 'yes' && r[DATA - 1]).map(r => { try { return { m: String(r[0]), s: State.clean(JSON.parse(r[DATA - 1])) }; } catch (e) { return null; } }).filter(Boolean); };
+const points_ = (s, from, to) => { const g = State.days(s); return Object.keys(g).filter(d => d >= from && d < to).reduce((k, d) => k + Math.min(g[d], DAY_CAP), 0); };
+function board_() {
+  const c = CacheService.getScriptCache(), hit = c.get('board'); if (hit) return JSON.parse(hit);
+  const w = State.monday(today_('Africa/Lagos')), l = joined_().map(x => ({ id: hash_(x.m).slice(0, 12), n: x.s.name, f: x.s.face, p: points_(x.s, w, State.shift(w, 8)) })), j = JSON.stringify(l);
+  if (j.length < 90000) c.put('board', j, 60); return l;
+}
+/* Monday from 6am: writes last week's top 3 of each league into the Winners tab */
+function closeWeek_() {
+  const w = State.monday(today_('Africa/Lagos')), was = P.getProperty('WEEK'); if (was === w || (was && +Utilities.formatDate(new Date(), 'Africa/Lagos', 'HH') < 6)) return;
+  if (was) locked_(() => {
+    if (P.getProperty('WEEK') === w) return; const from = State.shift(w, -7), all = joined_().map(x => ({ m: x.m, n: x.s.name, f: x.s.face, p: points_(x.s, from, w) })), top = {};
+    if (all.length >= OPEN) for (let g = 0; g * GROUP < all.length; g++) { top[g] = all.slice(g * GROUP, (g + 1) * GROUP).filter(x => x.p > 0).sort((a, b) => b.p - a.p).slice(0, 3); top[g].forEach((x, i) => put_(tab_('Winners'), [from, String(g + 1), String(i + 1), x.n, x.m, String(x.p)])); top[g] = top[g].map(x => ({ n: x.n, f: x.f, p: x.p })); }
+    P.setProperty('LAST', JSON.stringify({ week: from, top }));
+    P.setProperty('WEEK', w);
+  }); else P.setProperty('WEEK', w);
+}
+
+/* ---- Gemini: only rewords what the coach's note already says ---- */
+function ai_(key, f) {
+  const ask = 'You are a blunt, warm singing coach in Nigeria writing to one singer. Reword the finding below in 2 or 3 short plain sentences, 55 words at most. British English. Say what keeps happening and why it matters when they sing. Do not add facts, numbers, exercises, praise, greetings or names. Do not use dashes or the word journey.\n\nFinding: ' + f.h + ' ' + f.why;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-latest']) {
+    try {
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify({ contents: [{ parts: [{ text: ask }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 1200 } }) });
+      if (r.getResponseCode() !== 200) { console.warn(model + ' ' + r.getResponseCode()); continue; }
+      const p = ((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content, t = (p && p.parts || []).filter(x => !x.thought).map(x => x.text || '').join('').replace(/[*_#`"]/g, '').replace(/\s+/g, ' ').trim();
+      if (sound_(t, f)) return t; console.warn(model + ' reply not used');
+    } catch (e) { console.warn(model + ' ' + e.message); }
+  }
+  return '';
+}
+/* a reply is used only if it is short, clean and brings in no number that was not in the finding */
+const sound_ = (t, f) => { const known = (f.h + ' ' + f.why).match(/\d+/g) || [], w = t.split(' ').length; return w >= 8 && w <= 75 && !/[<>{}\u2013\u2014]|https?:/.test(t) && (t.match(/\d+/g) || []).every(n => known.includes(n)); };
+
 /* ---- reminders: every 5 minutes, to singers whose time has come and who have not sung today ---- */
 function remind() {
+  try { closeWeek_(); } catch (e) { console.error(e && e.stack || e); }
   const ph = tab_('Phones'), phones = rows_(ph, 5); if (!phones.length) return;
   const who = {}; rows_(tab_('Singers'), DATA - 1).forEach(r => who[r[0]] = r);
   const due = [], now = new Date();

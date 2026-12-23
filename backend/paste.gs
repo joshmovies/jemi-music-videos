@@ -7,7 +7,7 @@ const State = (() => {
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b;
   const isDay = d => /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d), isEx = x => /^[a-z]{1,12}$/.test(x), isTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const newDev = () => { let s = ''; while (s.length < 6) s += Math.floor(Math.random() * 36).toString(36); return s; };
-  const fresh = () => ({ name: '', face: 'chioma', time: '19:00', upd: 0, range: null, lessons: {}, takes: [], pts: {}, best: {}, rub: RUB });
+  const fresh = () => ({ name: '', face: 'chioma', time: '19:00', upd: 0, range: null, lessons: {}, takes: [], pts: {}, best: {}, rub: RUB, league: 0 });
 
   /* takes anything, gives back only what is valid */
   function clean(o, nowMs) {
@@ -16,22 +16,33 @@ const State = (() => {
     if (FACES.includes(o.face)) n.face = o.face;
     if (isTime(o.time)) n.time = o.time;
     if (num(o.upd, 0, late)) n.upd = o.upd;
+    if (o.league) n.league = 1;
     const r = o.range; if (r && num(r.lo, 24, 96) && num(r.hi, 24, 96) && r.hi > r.lo) { n.range = { lo: r.lo, hi: r.hi }; if (r.est) n.range.est = 1; }
     for (const i of Object.keys(o.lessons || {})) { const l = o.lessons[i]; if (/^\d{1,3}$/.test(i) && l && num(l.passed, 1, late)) n.lessons[i] = { passed: l.passed, score: num(l.score, 0, 3) ? l.score : 2 }; }
     if (o.rub === RUB) {   /* scores from an older marking system are not comparable, so they are left behind */
       for (const x of Object.keys(o.best || {})) if (isEx(x) && num(o.best[x], 0, 100)) n.best[x] = o.best[x];
-      for (const t of Array.isArray(o.takes) ? o.takes : []) if (t && num(t.t, 1, late) && isDay(t.d) && isEx(t.x) && num(t.s, 0, 100)) n.takes.push({ t: t.t, d: t.d, x: t.x, s: t.s });
+      for (const t of Array.isArray(o.takes) ? o.takes : []) if (t && num(t.t, 1, late) && isDay(t.d) && isEx(t.x) && num(t.s, 0, 100)) n.takes.push(take(t));
       n.takes = tidy(n.takes);
     }
     for (const v of Object.keys(o.pts || {}).slice(0, 30)) if (/^[a-z0-9]{1,8}$/.test(v)) for (const d of Object.keys(o.pts[v] || {})) if (isDay(d) && num(o.pts[v][d], 0, 5000)) (n.pts[v] = n.pts[v] || {})[d] = Math.round(o.pts[v][d]);
     return n;
   }
-  function tidy(takes) { const seen = {}; return takes.filter(t => { const k = t.t + t.x; if (seen[k]) return false; return seen[k] = true; }).sort((a, b) => a.t - b.t).slice(-300); }
+  /* c: how far each note was, in cents (999 = not heard). p: pitch, steady, breath, timing (-1 = not marked). The coach's note needs both */
+  function take(t) {
+    const k = { t: t.t, d: t.d, x: t.x, s: t.s }, ints = (a, n, lo, hi) => Array.isArray(a) && a.length <= n && a.every(v => num(v, lo, hi));
+    if (ints(t.p, 4, -1, 100) && t.p.length === 4) { k.p = t.p.map(Math.round); if (ints(t.c, 16, -2400, 2400) && t.c.length) k.c = t.c.map(Math.round); }
+    return k;
+  }
+  /* one of each, oldest first, the last 300; note details are kept for the last 60 only */
+  function tidy(takes) {
+    const by = {}; takes.forEach(t => { const k = t.t + t.x; if (!by[k] || !by[k].p) by[k] = t; });
+    const l = Object.keys(by).map(k => by[k]).sort((a, b) => a.t - b.t).slice(-300); return l.map((t, i) => i < l.length - 60 && t.p ? { t: t.t, d: t.d, x: t.x, s: t.s } : t);
+  }
 
   /* joins two copies: nothing earned is ever dropped; name, face, time and range come from the newer copy */
   function merge(a, b, nowMs) {
     const n = clean(a, nowMs), m = clean(b, nowMs), s = (m.upd > n.upd && m.name) || !n.name ? m : n, o = s === m ? n : m;
-    const r = { ...fresh(), name: s.name, face: s.face, time: s.time, upd: Math.max(n.upd, m.upd), range: s.range || o.range };
+    const r = { ...fresh(), name: s.name, face: s.face, time: s.time, upd: Math.max(n.upd, m.upd), range: s.range || o.range, league: s.league };
     for (const q of [n, m]) {
       for (const i of Object.keys(q.lessons)) { const x = r.lessons[i], y = q.lessons[i]; r.lessons[i] = x ? { passed: Math.min(x.passed, y.passed), score: Math.max(x.score, y.score) } : { ...y }; }
       for (const x of Object.keys(q.best)) r.best[x] = Math.max(r.best[x] || 0, q.best[x]);
@@ -52,13 +63,72 @@ const State = (() => {
   return { RUB, FACES, fresh, clean, merge, days, stats, shift, monday, newDev, isDay, isTime };
 })();
 
-/* MusicMentor backend. Runs in Joshua's Google Apps Script. paste.gs is state.js plus this file: run build.sh, then paste it in.
+/* The coach's note: looks across a singer's recent takes for the fault that keeps coming back.
+   Shared by the app and the backend, like state.js. Every claim it makes is counted from the takes themselves. */
+const Coach = (() => {
+  const EX = { hold: ['Hold one note', [0]], dms: ['Doh me soh', [0, 4, 7, 4, 0]], five: ['Doh to soh', [0, 2, 4, 5, 7, 5, 4, 2, 0]], penta: ['The 5-note run', [0, 2, 4, 7, 9, 7, 4, 2, 0]], leap: ['Jump to soh', [0, 7, 0, 5, 0]], scale: ['Doh to doh', [0, 2, 4, 5, 7, 9, 11, 12]] };
+  const FA = { 0: 'doh', 2: 'ray', 4: 'me', 5: 'fah', 7: 'soh', 9: 'lah', 11: 'te', 12: 'high doh' }, NONE = 999, IN = 30;
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, mid = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+  const far = c => { c = Math.abs(c); return c >= 150 ? `about ${Math.round(c / 100)} semitones` : c >= 85 ? 'about a semitone' : c >= 60 ? 'more than half a semitone' : c >= 42 ? 'close to half a semitone' : c >= 20 ? 'about a quarter of a semitone' : 'a little'; };
+  const times = (k, n) => k === n ? `all of your last ${n}` : `${k} of your last ${n}`;
+
+  function note(s) {
+    const all = s.takes.filter(t => t.p), T = all.slice(-8), tuned = T.filter(t => t.c && EX[t.x] && t.x !== 'hold' && t.c.length === EX[t.x][1].length);
+    if (all.length < 3) return { need: 3 - all.length };
+    const sung = t => t.c.map((c, i) => ({ s: EX[t.x][1][i], c })).filter(n => n.c !== NONE), found = [];
+    const add = (w, o) => found.push({ w, ...o }), N = tuned.length, rows = (l, f) => l.slice(-5).map(t => ({ t: t.t, d: t.d, x: t.x, c: Math.round(f(t)) }));
+
+    if (N >= 3) {
+      const near = (t, by) => t.c.filter(c => c !== NONE && Math.abs(c - by) <= IN).length / t.c.length;
+      /* all over the place, not just sitting low or high by the same amount */
+      const poor = tuned.filter(t => near(t, 0) < .5 && near(t, mid(sung(t).map(n => n.c))) < .5);
+      if (poor.length >= 3 && poor.length >= N * .6) add(100, { id: 'hearing', h: 'You are singing before you hear the note.', why: `Fewer than half of your notes were in tune in ${times(poor.length, N)} takes. When it happens that often, your ear is not ready yet, and pushing your voice will not fix it.`, fix: 'Tap Hear it and only listen, twice. Then hum the line very softly. Record only when the hum matches.', ex: 'dms', t: poor[poor.length - 1].t });
+      for (const deg of [2, 4, 5, 7, 9, 11, 12, 0]) {
+        const has = tuned.map(t => ({ ...t, m: sung(t).filter(n => n.s === deg).map(n => n.c) })).filter(t => t.m.length).map(t => ({ ...t, v: mean(t.m) }));
+        for (const dir of [-1, 1]) {
+          const off = has.filter(t => t.v * dir > IN); if (off.length < 3 || off.length < has.length * .6) continue;
+          const by = mean(off.map(t => Math.abs(t.v))), way = dir < 0 ? 'flat' : 'sharp';
+          const fix = deg === 5 && dir > 0 ? 'Me to fah is a small step. Sing me, fah, me, fah slowly on "noo" and keep them close.' : deg === 11 && dir < 0 ? 'Te sits right under doh. Sing doh, te, doh slowly and let te lean up towards doh.' : dir < 0 ? `Sing up to ${FA[deg]} on "noo" at half your volume. Think of the note from above and keep the breath going.` : `Sing up to ${FA[deg]} as softly as you can. When you push, the note climbs past where it should be.`;
+          const ex = [2, 5].includes(deg) ? 'five' : deg === 9 ? 'penta' : deg >= 11 ? 'scale' : deg === 7 ? 'leap' : 'dms';
+          add(40 + 30 * off.length / has.length + Math.min(by, 100) / 5, { id: way + deg, h: `Your ${FA[deg]} keeps going ${way}.`, why: `It was ${way} in ${times(off.length, has.length)} takes that use it, by ${far(by)} on average.`, fix, ex, t: off[off.length - 1].t, note: FA[deg], rows: rows(has, t => t.v) });
+        }
+      }
+      const lean = tuned.map(t => ({ ...t, v: mean(sung(t).map(n => Math.max(-200, Math.min(200, n.c)))) }));
+      for (const dir of [-1, 1]) { const off = lean.filter(t => t.v * dir > 22 && sung(t).filter(n => n.c * dir > 15).length >= sung(t).length * .7); if (off.length >= 3 && off.length >= N * .6) add(82, { id: dir < 0 ? 'allflat' : 'allsharp', h: `Your whole voice is sitting ${dir < 0 ? 'flat' : 'sharp'}.`, why: `Most of your notes, not just one, were ${dir < 0 ? 'below' : 'above'} the line in ${times(off.length, N)} takes, by ${far(mean(off.map(t => t.v)))} on average.`, fix: dir < 0 ? 'Stand up, take a low breath and hum the first doh until it matches exactly. Then sing the line with that same energy to the end.' : 'You are pushing. Sing the whole line at half your volume, then slowly bring the volume back without letting the notes climb.', ex: 'hold', t: off[off.length - 1].t, rows: rows(lean, t => t.v) }); }
+      const high = tuned.map(t => { const n = sung(t), lo = n.filter(q => q.s <= 4), hi = n.filter(q => q.s >= 7); return lo.length && hi.length ? { ...t, v: mean(hi.map(q => q.c)) - mean(lo.map(q => q.c)) } : null; }).filter(Boolean), sink = high.filter(t => t.v < -35);
+      if (sink.length >= 3 && sink.length >= high.length * .6) add(76, { id: 'highflat', h: 'You go flat as the tune climbs.', why: `Your high notes sat lower than your low ones in ${times(sink.length, high.length)} takes, by ${far(mean(sink.map(t => t.v)))} on average.`, fix: 'Take the breath before the climb, not on it. Sing the high notes on "noo", light and forward, and don\'t pull your chin up to reach them.', ex: 'leap', t: sink[sink.length - 1].t, rows: rows(high, t => t.v) });
+    }
+    const L = T.slice(-6), low = (k, max) => L.filter(t => t.p[k] >= 0 && t.p[k] < max), can = k => L.filter(t => t.p[k] >= 0).length;
+    const part = (k, max, w, o) => { const b = low(k, max), n = can(k); if (b.length >= 3 && b.length >= n * .6) add(w, { ...o, why: o.why(times(b.length, n)), t: b[b.length - 1].t }); };
+    part(2, 55, 60, { id: 'breath', h: 'Your breath is running out early.', why: x => `The long note sank or stopped before its time in ${x} takes.`, fix: 'Hold an "ss" hiss for 15 seconds, 3 times, with your ribs staying open. Then sing the long note on "vv".', ex: 'hold' });
+    part(3, 55, 55, { id: 'late', h: 'You keep coming in late.', why: x => `You were behind the line in ${x} takes that have a beat to follow.`, fix: 'Breathe on the count of 1, so your mouth is already open when your note arrives. Clap the line once before you sing it.', ex: 'dms' });
+    part(1, 60, 50, { id: 'shaky', h: 'Your notes are shaking.', why: x => `They were unsteady in ${x} takes.`, fix: 'Do a lip trill on one easy note for 10 seconds, 3 times. Keep your neck loose and let the air flow evenly.', ex: 'hold' });
+
+    const f = found.sort((a, b) => b.w - a.w)[0], good = growth(s);
+    if (f) { delete f.w; return { ...f, good }; }
+    const tried = Object.keys(EX).filter(x => s.best[x] !== undefined), next = Object.keys(EX).find(x => (s.best[x] || 0) < 75), hard = next || 'scale';
+    const say = mid(T.map(t => t.s));
+    return { id: 'none', h: say >= 75 ? 'No bad habit showing. Good.' : 'No single fault keeps coming back.', why: say >= 75 ? `I checked your last ${T.length} takes and nothing went wrong the same way 3 times.` : `I checked your last ${T.length} takes. The mistakes were different each time, so what you need now is more practice, slowly.`, fix: tried.length < 6 && next ? `Move on to ${EX[next][0]}. It will show what the easy ones can hide.` : 'Sing it slower than you think you need to, and listen before every take.', ex: hard, t: 0, good };
+  }
+
+  /* how one exercise has moved, worst news included */
+  function growth(s) {
+    const c = Object.keys(EX).map(x => { const l = s.takes.filter(t => t.x === x); if (l.length < 4) return null; const a = Math.round(mean(l.slice(0, 2).map(t => t.s))), b = Math.round(mean(l.slice(-2).map(t => t.s))); return { x, a, b, g: b - a }; }).filter(Boolean).sort((p, q) => q.g - p.g);
+    if (!c.length) return ''; const up = c[0], down = c[c.length - 1];
+    if (up.g >= 8) return `${EX[up.x][0]} has gone from ${up.a} to ${up.b}. That is real progress.`;
+    if (down.g <= -10) return `${EX[down.x][0]} has dropped from ${down.a} to ${down.b}. Go back to it.`;
+    return '';
+  }
+  return { note, NONE, EX };
+})();
+
+/* MusicMentor backend. Runs in Joshua's Google Apps Script. paste.gs is state.js, coach.js and this file: run build.sh, then paste it in.
    First time: run setup(). Update: Deploy > Manage deployments > Edit > New version (never a new deployment). */
-const COLS = ['Email', 'Name', 'Lessons passed', 'Points this week', 'Points in all', 'Streak', 'Best score', 'Last sang', 'Reminder time', 'Time zone', 'Joined', 'Last seen', 'Progress data (do not edit)'];
-const DATA = COLS.length, P = PropertiesService.getScriptProperties();
-const TABS = { Singers: COLS, 'Sign-ins': ['Key', 'Email', 'Since', 'Last used'], Phones: ['Address', 'Email', 'Since', 'Last reminder', 'Failures'] };
+const COLS = ['Email', 'Name', 'Lessons passed', 'Points this week', 'Points in all', 'Streak', 'Best score', 'Last sang', 'Reminder time', 'Time zone', 'Joined', 'Last seen', 'Progress data (do not edit)', 'In the league'];
+const DATA = 13, WIDE = COLS.length, P = PropertiesService.getScriptProperties();
+const TABS = { Singers: COLS, 'Sign-ins': ['Key', 'Email', 'Since', 'Last used'], Phones: ['Address', 'Email', 'Since', 'Last reminder', 'Failures'], Winners: ['Week starting', 'League', 'Place', 'Name', 'Email', 'Points'] };
 const APP = 'https://joshmovies.github.io/jemi-music-videos/';
-const DAILY_CODES = 40, KEEP_MAIL = 30;
+const DAILY_CODES = 40, KEEP_MAIL = 30, GROUP = 25, OPEN = 3, DAY_CAP = 150, AI_DAY = 60;
 
 function setup() {
   let id = P.getProperty('SHEET'), ss;
@@ -97,7 +167,7 @@ const ACTIONS = {
       const n = +(c.get('n' + k) || 0), day = 'd' + today_('UTC'), all = +(P.getProperty(day) || 0);
       if (n >= 4) stop_('slow'); if (all >= DAILY_CODES || MailApp.getRemainingDailyQuota() <= KEEP_MAIL) stop_('full');
       c.put('n' + k, String(n + 1), 3600);
-      if (!all) P.getKeys().filter(x => /^d\d{4}-/.test(x) && x !== day).forEach(x => P.deleteProperty(x));
+      if (!all) P.getKeys().filter(x => /^d\d{4}-/.test(x) && x.slice(0, 11) !== day).forEach(x => P.deleteProperty(x));
       P.setProperty(day, String(all + 1));
     });
     const code = String(1e6 + Number(BigInt('0x' + hex_(rand_())) % BigInt(1000000))).slice(1);
@@ -128,9 +198,26 @@ const ACTIONS = {
     if (!rows_(tab_('Phones'), 2).some(x => x[0] === u && x[1] === m)) stop_('nophone');
     const code = send_([u])[0]; if (code < 200 || code > 299) { console.warn('test push ' + code); stop_('push'); } return {};
   },
+  /* this week's table for the singer's league, and last week's top 3 */
+  league: q => {
+    const me = hash_(who_(q)).slice(0, 12), all = board_(), i = all.findIndex(x => x.id === me), g = i < 0 ? 0 : Math.floor(i / GROUP), last = JSON.parse(P.getProperty('LAST') || '{}');
+    if (i < 0 || all.length < OPEN) return { in: i >= 0, count: all.length, open: OPEN };
+    const list = all.slice(g * GROUP, (g + 1) * GROUP).sort((a, b) => b.p - a.p || a.n.localeCompare(b.n)).map(x => ({ n: x.n, f: x.f, p: x.p, ...(x.id === me ? { me: 1 } : {}) }));
+    return { in: true, count: all.length, open: OPEN, list, last: (last.top || {})[g] || [] };
+  },
+  /* puts the coach's note in warmer words. The facts come from the saved takes, never from the request, and no name is sent */
+  coach: q => {
+    const m = who_(q), key = P.getProperty('GEMINI'), c = CacheService.getScriptCache(); if (!key) return {};
+    const sh = tab_('Singers'), r = row_(sh, m); if (!r) return {};
+    const f = Coach.note(State.clean(JSON.parse(sh.getRange(r, DATA).getValue() || '{}'))); if (!f.id || f.id === 'none') return {};
+    const k = 'a' + hash_(m + f.h + f.why), hit = c.get(k); if (hit) return { id: f.id, why: f.why, text: hit };
+    const day = 'd' + today_('UTC') + 'ai', n = +(P.getProperty(day) || 0), mine = 'b' + hash_(m), used = +(c.get(mine) || 0); if (n >= AI_DAY || used >= 3) return {};
+    P.setProperty(day, String(n + 1)); c.put(mine, String(used + 1), 21600);
+    const text = ai_(key, f); if (!text) return {}; c.put(k, text, 21600); return { id: f.id, why: f.why, text };
+  },
   out: q => { who_(q); return locked_(() => { const sh = tab_('Sign-ins'), h = hash_(q.key), r = row_(sh, h); if (r) sh.deleteRow(r); CacheService.getScriptCache().remove('k' + h); return {}; }); },
   /* removes the singer's row, sign-ins and phones */
-  erase: q => { const m = who_(q); return locked_(() => { for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1]]) { const sh = tab_(n), r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } return {}; }); }
+  erase: q => { const m = who_(q); return locked_(() => { for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1], ['Winners', 4]]) { const sh = tab_(n), r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } return {}; }); }
 };
 
 /* ---- the sheet ---- */
@@ -143,11 +230,12 @@ function locked_(f) { const l = LockService.getScriptLock(); if (!l.tryLock(2000
 const tz_ = z => { try { Utilities.formatDate(new Date(), String(z), 'HH'); return /^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(z) ? z : 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } };
 const today_ = z => Utilities.formatDate(new Date(), z, 'yyyy-MM-dd'), stamp_ = () => Utilities.formatDate(new Date(), 'Africa/Lagos', 'yyyy-MM-dd HH:mm');
 function keep_(m, state, zone) {
-  const sh = tab_('Singers'), r = row_(sh, m), old = r ? sh.getRange(r, 1, 1, DATA).getValues()[0] : null, z = tz_(zone);
+  const sh = tab_('Singers'), r = row_(sh, m), old = r ? sh.getRange(r, 1, 1, WIDE).getValues()[0] : null, z = tz_(zone);
   let had = null; if (old && old[DATA - 1]) had = JSON.parse(old[DATA - 1]);   /* unreadable data stops here, so it is never overwritten */
   const s = had ? State.merge(had, state) : State.clean(state), t = State.stats(s, today_(z)), json = JSON.stringify(s); if (json.length > 49000) stop_('big');
-  const line = [m, s.name, String(t.done), String(t.week), String(t.total), String(t.streak), String(t.best), t.last, s.time, z, old ? String(old[10]) : stamp_(), stamp_(), json];
-  if (r) sh.getRange(r, 1, 1, DATA).setValues([line]); else put_(sh, line);
+  const line = [m, s.name, String(t.done), String(t.week), String(t.total), String(t.streak), String(t.best), t.last, s.time, z, old ? String(old[10]) : stamp_(), stamp_(), json, s.league ? 'yes' : ''];
+  if (String(old ? old[WIDE - 1] : '') !== line[WIDE - 1]) CacheService.getScriptCache().remove('board');
+  if (r) sh.getRange(r, 1, 1, WIDE).setValues([line]); else put_(sh, line);
   return s;
 }
 
@@ -161,8 +249,44 @@ function who_(q) {
 }
 const push_ = u => { u = String(u || ''); if (u.length > 700 || !/^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\/[^\s]+$/.test(u)) stop_('bad'); return u; };
 
+/* ---- the weekly league: singers who chose to join, by points earned since Monday ---- */
+const joined_ = () => { const sh = tab_('Singers'), n = sh.getLastRow() - 1; return n < 1 ? [] : sh.getRange(2, 1, n, WIDE).getValues().filter(r => r[WIDE - 1] === 'yes' && r[DATA - 1]).map(r => { try { return { m: String(r[0]), s: State.clean(JSON.parse(r[DATA - 1])) }; } catch (e) { return null; } }).filter(Boolean); };
+const points_ = (s, from, to) => { const g = State.days(s); return Object.keys(g).filter(d => d >= from && d < to).reduce((k, d) => k + Math.min(g[d], DAY_CAP), 0); };
+function board_() {
+  const c = CacheService.getScriptCache(), hit = c.get('board'); if (hit) return JSON.parse(hit);
+  const w = State.monday(today_('Africa/Lagos')), l = joined_().map(x => ({ id: hash_(x.m).slice(0, 12), n: x.s.name, f: x.s.face, p: points_(x.s, w, State.shift(w, 8)) })), j = JSON.stringify(l);
+  if (j.length < 90000) c.put('board', j, 60); return l;
+}
+/* Monday from 6am: writes last week's top 3 of each league into the Winners tab */
+function closeWeek_() {
+  const w = State.monday(today_('Africa/Lagos')), was = P.getProperty('WEEK'); if (was === w || (was && +Utilities.formatDate(new Date(), 'Africa/Lagos', 'HH') < 6)) return;
+  if (was) locked_(() => {
+    if (P.getProperty('WEEK') === w) return; const from = State.shift(w, -7), all = joined_().map(x => ({ m: x.m, n: x.s.name, f: x.s.face, p: points_(x.s, from, w) })), top = {};
+    if (all.length >= OPEN) for (let g = 0; g * GROUP < all.length; g++) { top[g] = all.slice(g * GROUP, (g + 1) * GROUP).filter(x => x.p > 0).sort((a, b) => b.p - a.p).slice(0, 3); top[g].forEach((x, i) => put_(tab_('Winners'), [from, String(g + 1), String(i + 1), x.n, x.m, String(x.p)])); top[g] = top[g].map(x => ({ n: x.n, f: x.f, p: x.p })); }
+    P.setProperty('LAST', JSON.stringify({ week: from, top }));
+    P.setProperty('WEEK', w);
+  }); else P.setProperty('WEEK', w);
+}
+
+/* ---- Gemini: only rewords what the coach's note already says ---- */
+function ai_(key, f) {
+  const ask = 'You are a blunt, warm singing coach in Nigeria writing to one singer. Reword the finding below in 2 or 3 short plain sentences, 55 words at most. British English. Say what keeps happening and why it matters when they sing. Do not add facts, numbers, exercises, praise, greetings or names. Do not use dashes or the word journey.\n\nFinding: ' + f.h + ' ' + f.why;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-latest']) {
+    try {
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify({ contents: [{ parts: [{ text: ask }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 1200 } }) });
+      if (r.getResponseCode() !== 200) { console.warn(model + ' ' + r.getResponseCode()); continue; }
+      const p = ((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content, t = (p && p.parts || []).filter(x => !x.thought).map(x => x.text || '').join('').replace(/[*_#`"]/g, '').replace(/\s+/g, ' ').trim();
+      if (sound_(t, f)) return t; console.warn(model + ' reply not used');
+    } catch (e) { console.warn(model + ' ' + e.message); }
+  }
+  return '';
+}
+/* a reply is used only if it is short, clean and brings in no number that was not in the finding */
+const sound_ = (t, f) => { const known = (f.h + ' ' + f.why).match(/\d+/g) || [], w = t.split(' ').length; return w >= 8 && w <= 75 && !/[<>{}\u2013\u2014]|https?:/.test(t) && (t.match(/\d+/g) || []).every(n => known.includes(n)); };
+
 /* ---- reminders: every 5 minutes, to singers whose time has come and who have not sung today ---- */
 function remind() {
+  try { closeWeek_(); } catch (e) { console.error(e && e.stack || e); }
   const ph = tab_('Phones'), phones = rows_(ph, 5); if (!phones.length) return;
   const who = {}; rows_(tab_('Singers'), DATA - 1).forEach(r => who[r[0]] = r);
   const due = [], now = new Date();

@@ -90,7 +90,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '1.6';
+const VERSION = '1.7';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -255,6 +255,7 @@ const Screens = {
     ${fin ? '' : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">Lesson ${i + 1}: ${esc(LESSONS[i].title)}</h2><p class="sm" style="margin:8px 0 12px">${LESSONS[i].mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:22px!important;padding:8px!important">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
     <div><h3>This week</h3><div class="week">${wk}</div></div>
     <div class="two"><button class="tile pink" data-go="${S.range ? 'sing/' + nx.id : 'range'}"><b>Practise</b><span class="sm">${S.range ? nx.title + '. 1 min.' : 'First, find your range. 1 min.'}</span></button><button class="tile deep" data-go="league"><b>${weekPts()} points</b><span class="sm">this week</span></button></div>
+    ${coachCard()}
     ${!installed() && isIOS ? '<p class="sm mute">Tip: tap Share, then Add to Home Screen, and open it from there. Progress in Safari stays in Safari.</p>' : ''}</div>`, { tab: 'today' });
   },
   learn() {
@@ -362,10 +363,22 @@ const Screens = {
     const T = S.takes.slice(-20), l = T[T.length - 1], b = Math.max(0, ...S.takes.map(t => t.s));
     const ch = T.length > 1 ? `<svg viewBox="0 0 320 130" style="width:100%;display:block" role="img" aria-label="Your last ${T.length} scores, from ${T[0].s} to ${l.s}">${[0, 50, 100].map(v => `<path d="M26 ${116 - v}H318" stroke="#CDBFA5" stroke-width="1.5"/><text x="20" y="${120 - v}" text-anchor="end" font-size="11" fill="#5F5443" font-family="Inter">${v}</text>`).join('')}<path d="M${T.map((t, i) => `${30 + i * 280 / (T.length - 1)} ${116 - t.s}`).join('L')}" fill="none" stroke="#1F7A73" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="310" cy="${116 - l.s}" r="6" fill="#D9531E" stroke="#1B1712" stroke-width="2"/></svg>` : '<p class="mute">Record 2 takes and your chart starts here.</p>';
     show(`<div class="row between" style="align-items:flex-start"><div class="grow"><h1>Your progress</h1><p class="say">${S.takes.length ? S.takes.length + (S.takes.length > 1 ? ' takes so far.' : ' take so far.') : 'Your first take is waiting.'}</p></div><img src="art/av_${S.face}.webp" width="64" height="64" alt=""></div>
-    <div class="stack" style="margin-top:16px"><div class="box card"><h3 style="margin-bottom:10px">Practice scores</h3>${ch}</div><div class="three"><div class="mint"><span class="sm">Best score</span><b>${b || '–'}</b></div><div class="pink"><span class="sm">Streak</span><b>${streak()}</b></div><div class="mint"><span class="sm">Lessons</span><b>${cur()}/${LESSONS.length}</b></div></div>
+    <div class="stack" style="margin-top:16px">${coachCard()}<div class="box card"><h3 style="margin-bottom:10px">Practice scores</h3>${ch}</div><div class="three"><div class="mint"><span class="sm">Best score</span><b>${b || '–'}</b></div><div class="pink"><span class="sm">Streak</span><b>${streak()}</b></div><div class="mint"><span class="sm">Lessons</span><b>${cur()}/${LESSONS.length}</b></div></div>
     <button class="box deep" data-go="range" style="padding:16px 18px;border-radius:var(--rough);background:var(--deep);color:var(--cream)"><span class="sm">Comfortable range</span><span class="big" style="display:block;font-size:34px;margin-top:4px">${S.range && !S.range.est ? Voice.noteName(S.range.lo) + ' to ' + Voice.noteName(S.range.hi) : 'Measure it'}</span></button>
     ${S.takes.length ? `<div><h3 style="margin-bottom:6px">Last takes</h3>${S.takes.slice(-5).reverse().map(t => `<div class="tk"><span class="slot" data-slot="${t.t}"></span><span class="grow">${exName(t.x)}<br><span class="sm mute">${dated(t.d)}</span></span><b class="hand">${t.s}</b></div>`).join('')}<div id="allrec"></div></div>` : `<button class="btn" data-go="practise">Practise now ${ARROW}</button>`}</div>`, { tab: 'progress' });
     if (S.takes.length) Takes.all().then(k => { if (screen !== 'progress' || !k.length) return; const near = k.filter(o => $(`[data-slot="${o.t}"]`)); near.forEach(o => { $(`[data-slot="${o.t}"]`).innerHTML = playBtn(o.t, exName(o.x) + ', ' + o.s); }); players(near); $('#allrec').innerHTML = '<button class="btn line" data-go="recordings" style="margin-top:14px">Hear how far you have come</button>'; }).catch(() => { });
+  },
+  coach() {
+    const n = Coach.note(S), bk = home === 'progress' ? 'progress' : 'today'; if (n.need) return go(bk);
+    const key = n.h + n.why, kept = disk.get('.coach'), say = c => { const a = Math.abs(c); return a <= 15 ? 'In tune' : (a <= 30 ? 'A touch ' : a <= 50 ? 'Slightly ' : a <= 80 ? 'Clearly ' : 'Very ') + (c < 0 ? 'flat' : 'sharp'); };
+    show(`${back(bk)}<div class="row between" style="align-items:flex-start"><div class="grow"><p class="hand" style="font-size:22px;color:var(--rust)">From your last takes</p><h1 style="font-size:34px;margin-top:4px">${esc(n.h)}</h1></div><img src="art/av_chioma.webp" alt="" width="84" height="84"></div>
+    <p id="why" style="font-size:17px;line-height:1.45;margin-top:14px">${esc(kept && kept.key === key ? kept.text : n.why)}</p>
+    ${n.rows ? `<div class="box card" style="padding:14px 16px;margin-top:16px"><h3>${n.note ? 'Your ' + n.note + ', take by take' : n.id === 'highflat' ? 'High notes against low ones' : 'Take by take'}</h3><p class="sm mute" style="margin:2px 0 8px">Middle is in tune. Left is flat, right is sharp.</p>${n.rows.map(o => `<div class="nb wide"><span class="sm">${dated(o.d)}</span><span class="tr"><i class="l${Math.abs(o.c) <= 30 ? 0 : Math.abs(o.c) <= 50 ? 1 : Math.abs(o.c) <= 80 ? 2 : 3}" style="left:${50 + Math.max(-46, Math.min(46, o.c / 150 * 46))}%"></i></span><span class="sm">${say(o.c)}</span></div>`).join('')}</div>` : ''}
+    <div id="hearit"></div>${n.good ? `<div class="pt" style="margin-top:16px">${n.good.includes('dropped') ? BANG : TICK}<p>${esc(n.good)}</p></div>` : ''}
+    <div class="box sun" style="margin-top:16px"><p class="hand" style="font-size:23px">Work on this</p><p style="margin:2px 0 12px">${esc(n.fix)}</p><button class="btn" data-go="sing/${n.ex}">Then sing ${exName(n.ex)} ${ARROW}</button></div>
+    <p class="sm mute" style="text-align:center;margin-top:14px">This note changes as you sing. It is counted from your last 8 takes.</p>`, { bare: true });
+    if (n.t) Takes.all().then(k => { const o = k.find(q => q.t === n.t); if (!o || screen !== 'coach' || !$('#hearit')) return; $('#hearit').innerHTML = `<div class="tk" style="border:0;margin-top:12px">${playBtn(o.t, 'the take where it happened')}<span class="grow">Hear it for yourself<br><span class="sm mute">${exName(o.x)}, ${dated(o.d)}</span></span></div>`; players([o]); }).catch(() => { });
+    if (acct && n.id !== 'none' && !(kept && kept.key === key)) sync().then(() => acct && api('coach', { key: acct.key })).then(j => { if (j && j.text && j.id === n.id && j.why === n.why) { disk.set('.coach', { key, text: j.text }); const e = $('#why'); if (e && screen === 'coach') e.textContent = j.text; } }).catch(() => { });
   },
   recordings() {
     show(`${back('progress')}<h1 style="font-size:36px">Your recordings</h1><p class="mute" style="margin:12px 0 18px">For each exercise we keep your first take, your best and your last 3. They stay on this phone and never go online.</p><div id="rl"></div>`, { bare: true });
@@ -376,8 +389,23 @@ const Screens = {
     }).catch(() => { if (screen === 'recordings') $('#rl').innerHTML = '<p>This phone is not letting us keep recordings. Turn off Private Browsing.</p>'; });
   },
   league() {
-    const r = [['Lesson finished', 10], ['Test passed', 10], ['Practice take, up to 5 a day', 5], ['Beat your best score', 15]];
-    show(`<h1>${weekPts()} points</h1><p class="say">this week, ${esc(S.name)}.</p><p class="mute" style="font-size:15px;margin:12px 0 8px">Points come from showing up and getting better, not from who has the best voice. The week restarts on Monday.</p><img src="art/podium.webp" alt="" style="width:100%"><div style="border-top:3px solid var(--ink);padding-top:14px" class="stack"><div>${r.map(([n, p]) => `<div class="row between" style="min-height:42px;border-bottom:1.5px dashed #CDBFA5"><span>${n}</span><b class="hand" style="font-weight:400;font-size:24px">+${p}</b></div>`).join('')}</div><div class="box deep"><p class="hand" style="font-size:23px;line-height:1.15">The league is coming.</p><p class="sm" style="margin-top:4px">Weekly leagues start when there are enough singers to compete with. You have ${allPts()} points in all.</p></div></div>`, { tab: 'league' });
+    const pay = [['Lesson finished', 10], ['Test passed', 10], ['Practice take, up to 5 a day', 5], ['Beat your best score', 15]];
+    show(`<h1>${weekPts()} points</h1><p class="say">this week, ${esc(S.name)}.</p><p class="mute" style="font-size:15px;margin:12px 0 8px">Points come from showing up and getting better, not from who has the best voice. The week restarts on Monday.</p><img src="art/podium.webp" alt="" style="width:100%"><div style="border-top:3px solid var(--ink);padding-top:16px" class="stack"><div id="lg"></div><div><h3 style="margin-bottom:4px">How to earn points</h3>${pay.map(([n, p]) => `<div class="row between" style="min-height:42px;border-bottom:1.5px dashed #CDBFA5"><span>${n}</span><b class="hand" style="font-weight:400;font-size:24px">+${p}</b></div>`).join('')}</div><p class="sm mute">You have ${allPts()} points in all.</p></div>`, { tab: 'league' });
+    const box = $('#lg'), put = h => { if (box.isConnected) box.innerHTML = h; };
+    const note = (h, p, b) => `<div class="box deep"><p class="hand" style="font-size:24px;line-height:1.15">${h}</p><p class="sm" style="margin-top:4px">${p}</p>${b || ''}</div>`, leaveBtn = '<button class="link" id="lv">Leave the league</button>';
+    const wire = () => on('#lv', () => { if (!confirm('Leave the league? Other singers will stop seeing you. Your points stay.')) return; S.league = 0; mine(); sync(); go('league'); toast('You have left the league.'); });
+    if (!acct || !S.league) {
+      put(note('Join the weekly league.', 'Up to 25 singers, one table, and it starts afresh every Monday. The others will see your first name, your drawn face and your points. They never see your scores or hear your recordings.', `<button class="btn" id="jn" style="margin-top:12px;background:var(--sun)!important;color:var(--ink)!important">${acct ? 'Count me in' : 'Sign in to join'}</button>`));
+      return on('#jn', async () => { if (!acct) return go('account/league'); const b = $('#jn'); b.disabled = true; S.league = 1; mine(); await sync(); if (screen === 'league') go('league'); });
+    }
+    put('<p class="hand mute" style="font-size:21px">Getting the table…</p>');
+    (async () => {
+      if (dirty) await sync(); const j = await api('league', { key: acct.key });
+      const crown = j.last && j.last.length ? `<p class="sm mute" style="margin-top:14px">Last week: ${j.last.map((x, i) => `${i + 1}. ${esc(x.n)}, ${x.p}`).join('  ')}</p>` : '';
+      if (!j.list) { const more = j.open - j.count; put(note('You are in.', j.in ? `The table opens when ${j.open} singers have joined. ${more === 1 ? '1 more to go' : more + ' more to go'}, so invite somebody you sing with.` : 'Your place is being saved. Open this page again in a minute.') + leaveBtn); return wire(); }
+      const l = j.list.map(x => x.me ? { ...x, p: Math.max(x.p, Math.min(weekPts(), x.p + 150)) } : x).sort((a, b) => b.p - a.p), me = l.findIndex(x => x.me), up = l[me - 1];
+      put(`<h3>This week's league</h3><p class="sm mute" style="margin:2px 0 8px">${me === 0 ? (l[0].p ? 'You are leading. Somebody is coming for you.' : 'Nobody has scored yet. Go first.') : `${up.p - l[me].p ? `${up.p - l[me].p} more point${up.p - l[me].p > 1 ? 's' : ''} and you catch ${esc(up.n)}.` : `You are level with ${esc(up.n)}.`}`}</p>${l.map((x, i) => `<div class="lr${x.me ? ' me' : ''}"><b class="hand">${i + 1}</b><img src="art/av_${State.FACES.includes(x.f) ? x.f : 'chioma'}.webp" alt="" width="44" height="44"><span class="grow">${esc(x.n)}${x.me ? ' <span class="sm">(you)</span>' : ''}</span><b class="hand">${x.p}</b></div>`).join('')}${crown}${leaveBtn}`); wire();
+    })().catch(e => { put(note('The table did not load.', saying(e))); });
   }
 };
 const exName = id => id === 'free' ? 'Your own song' : (Voice.EX.find(e => e.id === id) || { title: 'Practice' }).title;
@@ -393,8 +421,10 @@ function players(list) {
   leave = () => { au.onerror = null; au.pause(); playing = null; Object.values(urls).forEach(u => URL.revokeObjectURL(u)); }; face(); return halt;
 }
 const playBtn = (t, n) => `<button class="play" data-p="${t}" aria-label="Play ${esc(n)}">${PLAY}</button>`;
-/* the next exercise: the first not yet scored 70, else the lowest best score */
-function nextEx() { return Voice.EX.find(e => (S.best[e.id] || 0) < 70) || [...Voice.EX].sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
+/* the coach's note, as a card. It opens the full note */
+const coachCard = () => { const n = Coach.note(S); return n.need ? '' : `<button class="box mint coach" data-go="coach"><img src="art/av_chioma.webp" alt="" width="58" height="58"><span class="grow"><span class="hand" style="font-size:20px">Your coach noticed</span><br><b>${esc(n.h)}</b></span>${ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4)}</button>`; };
+/* the next exercise: what the coach is working on, else the first not yet scored 70, else the lowest best score */
+function nextEx() { const n = Coach.note(S); if (n.id && n.id !== 'none') return Voice.EX.find(e => e.id === n.ex); return Voice.EX.find(e => (S.best[e.id] || 0) < 70) || [...Voice.EX].sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
 function noMic(e) {
   leave = null; Voice.close(); const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
   show(`${back('practise')}<h1 style="font-size:34px">${denied ? 'The microphone is switched off.' : 'We could not find a microphone.'}</h1><p class="mute" style="margin:12px 0 22px">${denied ? (isIOS ? 'Close MusicMentor completely, open it again and tap Allow when it asks. If it does not ask, open the iPhone Settings app, tap Apps, tap Safari, tap Microphone and choose Ask or Allow.' : 'Allow the microphone for this site in your browser settings, then try again.') : 'Check that no other app or call is using it, then try again.'}</p><button class="btn" data-go="practise">Try again ${ARROW}</button>`, { bare: true });
@@ -405,7 +435,7 @@ function result(id, r, blob) {
   if (!r.ok) { show(`${back('practise')}<h1 style="font-size:34px;margin-top:10px">We could not hear enough singing.</h1><div class="stack" style="margin:16px 0 24px;gap:10px"><p class="li">Move away from noise, fans and generators.</p><p class="li">Hold the phone about a hand's length from your mouth.</p><p class="li">Sing on "ah" all the way through.</p></div><button class="btn" data-go="${again}">Try again ${ARROW}</button>`, { bare: true }); return; }
   const prev = S.best[id], better = prev !== undefined && r.score > prev, n = S.takes.filter(t => t.d === day()).length; let pts = 0;
   if (n < 5) { earn(5); pts += 5; } if (better) { earn(15); pts += 15; }
-  S.best[id] = Math.max(prev || 0, r.score); const tid = Date.now(); S.takes.push({ t: tid, d: day(), x: id, s: r.score }); if (S.takes.length > 300) S.takes.shift(); save();
+  S.best[id] = Math.max(prev || 0, r.score); const tid = Date.now(); S.takes.push({ t: tid, d: day(), x: id, s: r.score, p: ['pitch', 'steady', 'breath', 'timing'].map(k => r.parts[k] === null ? -1 : r.parts[k]), ...(r.notes.length ? { c: r.notes.map(n => n.c === null ? Coach.NONE : Math.round(Math.max(-2400, Math.min(2400, n.c)))) } : {}) }); if (S.takes.length > 300) S.takes.shift(); save();
   const lab = v => v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 55 ? 'Fair' : v >= 30 ? 'Weak' : 'Poor', col = v => v >= 75 ? 'mint' : v >= 55 ? 'sun' : 'pink', p = r.parts;
   const head = r.score >= 90 ? ['That was clean.', 'Now do it again.'] : r.score >= 75 ? ['Good take.', 'Fix one thing.'] : r.score >= 55 ? ['Some of it is working.', 'Not all of it.'] : r.score >= 30 ? ['Not there yet.', 'Be patient with it.'] : ['This was out of tune.', 'Slow down and listen first.'];
   const bars = r.notes.length > 1 ? `<div class="box card" style="padding:14px 16px"><h3>Note by note</h3><p class="sm mute" style="margin:2px 0 8px">Middle is in tune. Left is flat, right is sharp.</p>${r.notes.map(n => `<div class="nb"><b>${Voice.solfa(n.s)}</b><span class="tr">${n.c === null ? '' : `<i class="l${n.level}" style="left:${50 + Math.max(-46, Math.min(46, n.c / 150 * 46))}%"></i>`}</span><span class="sm">${n.say}</span></div>`).join('')}</div>` : '';
@@ -418,6 +448,7 @@ function result(id, r, blob) {
   ${url ? `<audio controls src="${url}" style="width:100%;height:44px" aria-label="Your recording"></audio>` : ''}
   <p style="font-size:17px;line-height:1.45">${esc(r.verdict)}</p>${bars}${r.good ? `<div class="pt">${TICK}<p>${esc(r.good)}</p></div>` : ''}${r.fix ? `<div class="pt">${BANG}<p>At <b>${r.fix.when}</b>: ${esc(r.fix.text)}</p></div>` : ''}
   <div class="box sun"><p class="hand" style="font-size:23px">Your drill</p><p style="margin:2px 0 12px">${esc(r.drill)}</p><button class="btn" data-go="${r.easier ? 'sing/' + r.easier : again}">${r.easier ? 'Start with ' + exName(r.easier) : 'Sing it again'} ${ARROW}</button>${r.easier ? `<button class="link" data-go="${again}" style="color:var(--ink)">Sing this one again</button>` : ''}</div>
+  ${id === 'free' || Coach.note(S).id === 'none' ? '' : coachCard()}
   <button class="link" data-go="${nextEx().id === id || id === 'free' ? 'practise' : 'sing/' + nextEx().id}">${nextEx().id === id || id === 'free' ? 'Choose another exercise' : 'Next: ' + nextEx().title}</button><p class="sm mute" style="text-align:center">${url ? '<span id="kept">Saving your recording…</span>' : ''}</p></div>`, { bare: true });
 }
 
