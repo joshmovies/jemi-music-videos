@@ -59,9 +59,10 @@ try:
         if lv==3: sh(s,'learn3x')
         exam(s,lv,-20 if lv==3 else -30); ok('level %d passed'%lv,s.evaluate("!!appraised(%d)"%lv),txt(s)); print('   marks',s.evaluate("JSON.stringify(disk.get('.ap').got)"))
     go(s,'today'); ok('finished singer','all 3 levels' in txt(s),txt(s)); go(s,'learn'); sh(s,'learn3'); go(s,'progress'); sh(s,'progress'); s.evaluate("OFF=0"); go(s,'sing/chrom'); sh(s,'sing3'); go(s,'practise'); sh(s,'practise3'); go(s,'lesson/203'); s.click('[data-h="1"]'); go(s,'lesson/106'); s.click('[data-h="1"]')
-    # a curriculum video joins a reading lesson, and a new video lesson joins level 2
-    before=s.evaluate("S.lessons[101].passed"); s.evaluate("MORE[101].video='L01';LESSONS.push({...LESSONS[0],title:'Time signatures'});LEVELS[2].path.push(13);go('lesson/101')"); ok('video sits on top of the text',s.locator('video').count()==1 and s.locator('[data-h]').count()==2 and s.evaluate("S.lessons[101].passed")==before)
-    go(s,'learn/2'); ok('new video lesson shows, level stays',"Time signatures" in txt(s) and s.evaluate("[level(),lvl(13),num(13),isOpen(13)].join()")=='3,2,9,true',txt(s))
+    # curriculum videos: 14 to 16 in Beginner, 17 and 18 on top of reading lessons
+    go(s,'lesson/101'); ok('video sits on top of the text',s.locator('video[src="video/L17.mp4"]').count()==1 and s.locator('[data-h]').count()==2); go(s,'lesson/204'); ok('18 too',s.locator('video[src="video/L18.mp4"]').count()==1)
+    go(s,'learn/1'); ok('new video lessons show and the level stays','Time signatures made simple' in txt(s) and s.evaluate("[level(),lvl(13),no(13),isOpen(15)].join()")=='3,1,14,true',txt(s))
+    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52]})); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'today'); ok('15 waits a day','Lesson 15' in txt(n) and 'Opens tomorrow' in txt(n),txt(n)); go(n,'lesson/13'); sh(n,'l14')
     # nothing is lost through the online copy or the progress code
     ok('survives the online copy',s.evaluate("Coach.level(State.merge(S,State.clean(JSON.parse(JSON.stringify(S)))))")==3); ok('survives the progress code',s.evaluate("Coach.level(readCode(makeCode()))")==3)
     ok('no page errors',not [e for e in errs],errs)

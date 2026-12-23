@@ -8,7 +8,7 @@
    204 = 18, 205 = 29 and 30. Singing strand: 51 = S7 to S10, 52 = S22 and S24, 206 = S20, 207 = S53 and S54, 208 = S51. */
 'use strict';
 const LEVELS = [null,
-  { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
+  { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
   { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 102, 103, 104, 105, 106, 107, 108], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
   { name: 'Advanced', limit: 'a quarter of a semitone', path: [201, 202, 203, 204, 205, 206, 207, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
 const MORE = {
@@ -34,7 +34,7 @@ const MORE = {
       { q: 'Your line is below the yellow bar. What are you?', a: ['Flat', 'Sharp', 'Too loud'], why: 'Below the note is flat. Above it is sharp.' },
       { q: 'You are close to the note but not on it. What is the best move?', a: ['Slide slowly until it matches', 'Sing louder', 'Jump to another note'], why: 'A slow slide lets your ear find the exact place.' },
       { q: 'Listen. Is the second note higher, lower or the same?', play: [64, 60], a: ['Lower', 'Higher', 'The same'], why: 'It dropped from me down to doh.' }] },
-  101: { title: 'What is an interval?', mins: 3, body: [
+  101: { title: 'What is an interval?', mins: 5, video: 'L17', body: [
     ['An interval is the distance between 2 notes. To name it, count every step from the first note to the last, and count both ends.'],
     ['Doh to me is doh, ray, me. That is 3 names, so it is a 3rd.', [60, 64], 'Hear a 3rd'],
     ['Doh to soh is doh, ray, me, fah, soh. That is 5 names, so it is a 5th.', [60, 67], 'Hear a 5th'],
@@ -153,11 +153,12 @@ const MORE = {
       { q: 'What is fah called when it is raised a semitone?', a: ['Fe', 'Ta', 'Se'], why: 'Raised notes end in "e", so fah becomes fe.' },
       { q: 'What is ta?', a: ['Te lowered by a semitone', 'Lah lowered by a semitone', 'Doh raised by a semitone'], why: 'Ta sits between lah and te.' },
       { q: 'Listen. Did the tune move by tones or semitones?', play: [60, 61, 62, 63], a: ['Semitones', 'Tones', '3rds'], why: 'Each step went to the very next key.' }] },
-  204: { title: 'Singing off the beat', mins: 3, body: [
+  204: { title: 'Singing off the beat', mins: 5, video: 'L18', body: [
     ['When you put the weight between the beats, or on a weak beat, that is called syncopation. Afrobeats, highlife and gospel are full of it.'],
     ['Clap a steady 1, 2, 3, 4. Now say "and" between each clap: 1 and 2 and 3 and 4 and. The "ands" are the off-beats.'],
+    ['Some songs also start before beat 1, like Oh When the Saints. Those early notes are called an upbeat, or pickup. If you wait for beat 1 there, you will come in late.'],
     ['The mistake is to rush. Singers feel the gap and come in early. Keep the beat going in your body, and place the note exactly on the "and".']],
-    points: ['Syncopation puts weight off the main beat.', 'Count "1 and 2 and". The "ands" are the off-beats.', 'Keep the beat in your body so you don\'t rush.'],
+    points: ['Syncopation puts weight off the main beat.', 'An upbeat, or pickup, comes before the first beat 1.', 'Keep the beat in your body so you don\'t rush.'],
     sing: 'Tap your foot on the beat while your voice comes in on the "and".', home: 'Play a highlife or Afrobeats song. Clap the beat and say only the "ands". How long did you last?',
     test: [
       { q: 'What is syncopation?', a: ['Weight placed off the main beat', 'Singing very fast', 'Changing the key'], why: 'The weight falls between the beats or on a weak one.' },

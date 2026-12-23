@@ -80,5 +80,23 @@ const LESSONS = [
     test: [
       { q: 'What do we call moving a whole song to a different key?', a: ['Transposing', 'Tuning', 'Harmonising'], why: 'Every note moves the same way and by the same distance.' },
       { q: "You are in C. The MD says 'take it up a tone'. What is the new key?", a: ['D', 'C♯', 'E'], why: 'A tone is 2 semitones: C to C♯, then C♯ to D.' },
-      { q: 'Your line was soh, me, doh in C. What is it in D?', a: ['Still soh, me, doh', 'Lah, fah, ray', 'You need new sol-fa names'], why: 'Your notes moved with doh, so their names stay the same.' }] }
+      { q: 'Your line was soh, me, doh in C. What is it in D?', a: ['Still soh, me, doh', 'Lah, fah, ray', 'You need new sol-fa names'], why: 'Your notes moved with doh, so their names stay the same.' }] },
+  { title: 'Time signatures made simple', mins: 2, points: ['Beats come in groups. Each group is a bar, or measure, and beat 1 is the strong one.', '4/4 counts to 4 in every bar. 3/4 counts to 3.', 'The top number is how many beats are in a bar. A 4 at the bottom means the crotchet gets 1 beat.'],
+    sing: "If your clapping fights the drummer, check whether you are both counting to the same number.", home: 'Sing Amazing Grace and count 1, 2, 3 under it. Then sing your favourite praise song. Is it in 4/4 or 3/4?',
+    test: [
+      { q: 'What does the top number of a time signature tell you?', a: ['How many beats are in each bar', 'How fast the song is', 'How many singers are needed'], why: '3 on top means 3 beats in every bar.' },
+      { q: 'A song makes you count 1, 2, 3, 1, 2, 3. What is the time signature?', a: ['3/4', '4/4', '1/4'], why: '3 crotchet beats in each bar. Amazing Grace moves like that.' },
+      { q: 'What do we call one group of beats?', a: ['A bar', 'A key', 'A scale'], why: 'Americans call it a measure.' }] },
+  { title: "What the band's finger signs mean", mins: 2, points: ['Each note of the scale has a number: doh 1, ray 2, me 3, fah 4, soh 5, lah 6, te 7.', 'When 4 fingers go up, the band plays the chord built on fah.', 'The number stays the same in every key. Only the letter changes.'],
+    sing: 'When you see 1, 4 or 5, you already have a note that fits: doh, fah or soh.', home: "At your next rehearsal, watch the music director's hand. When he shows 1, 4 or 5, sing doh, fah or soh. Did it fit?",
+    test: [
+      { q: 'The music director raises 4 fingers. Which chord does he want?', a: ['The chord built on fah', 'The chord built on soh', 'The chord built on me'], why: 'Doh 1, ray 2, me 3, fah 4.' },
+      { q: 'Which number is soh?', a: ['5', '4', '6'], why: 'Soh is the 5th note of the scale, so it gets your whole hand.' },
+      { q: 'The key changes from C to G. What happens to the 4?', a: ['It is still 4, but it is now C', 'It becomes 5', 'It is still F'], why: 'In C, the 4 is F. In G, the 4 is C. The number does not change.' }] },
+  { title: 'Rests, dots and cut-offs', mins: 2, points: ['A rest is silence that you count.', 'A dot makes a note longer by half, so a dotted minim is 3 beats.', 'A clean cut-off is when everybody stops together on the same beat.'],
+    sing: 'A rest is often a good place to breathe, but keep counting.', home: 'Pick a song where your part has to wait. Count the silence before you come back in. Were you early, late or on time?',
+    test: [
+      { q: 'What do you do during a rest?', a: ['Stay silent and keep counting', 'Stop counting', 'Hold the last note'], why: 'If you stop counting, you will come back in at the wrong time.' },
+      { q: 'How many beats is a dotted minim, when a crotchet is 1 beat?', a: ['3', '2', '4'], why: 'A minim is 2 beats, and the dot adds half of that.' },
+      { q: 'What makes a cut-off clean?', a: ['Everybody stops on the same beat', 'Everybody gets softer', 'The loudest singer decides'], why: 'Agree on the beat before you start.' }] }
 ];
