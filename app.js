@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'musicmentor.v1', FACES = ['chioma', 'david', 'amaka', 'tobi', 'esther', 'kelechi', 'ifeanyi', 'blessing'];
-const fresh = () => ({ name: '', face: 'chioma', time: '19:00', range: null, lessons: {}, takes: [], log: [], best: {} });
+const fresh = () => ({ name: '', face: 'chioma', time: '19:00', range: null, lessons: {}, takes: [], log: [], best: {}, alarm: '' });
 let S = fresh(), saveOk = true;
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { if (saveOk) toast('This phone is not letting us save. Turn off Private Browsing.'); saveOk = false; } };
@@ -80,7 +80,24 @@ function readCode(c) {
   } catch (e) { return null; }
 }
 
+const BELL = '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>';
+const alarmRow = () => `<button class="opt" data-go="remind"><span class="row">${ic(BELL, 28)}<span><b style="font:800 18px/1.2 var(--serif)">${S.alarm === S.time ? 'Alarm set for ' + clock(S.time) : 'Set my daily reminder'}</b><br><span class="sm">${S.alarm === S.time ? 'Tap to see the steps again' : 'So you never miss a lesson'}</span></span></span></button>`;
+
+/* ---- moving to a new address: moved.json names it, the button carries the singer's progress in the link ---- */
+let newHome = '';
+const okHome = u => { try { const x = new URL(u); return x.protocol === 'https:' && (x.hostname === 'joshmovies.github.io' || x.hostname === 'joshuaediale.com' || x.hostname.endsWith('.joshuaediale.com')) && x.href.split('#')[0] !== location.href.split('#')[0] ? x.href.split('#')[0] : ''; } catch (e) { return ''; } };
+const checkMoved = () => fetch('moved.json', { cache: 'no-store' }).then(q => q.json()).then(j => { newHome = okHome(j.to); if (newHome && S.name && screen === 'today') go('moved'); }).catch(() => { });
+const mark = c => { let h = 0; for (const x of c) h = (h * 31 + x.charCodeAt(0)) | 0; return String(h); };
+
 const Screens = {
+  moved() {
+    show(`<div style="text-align:center;padding-top:5vh"><img src="art/chioma_sing.webp" alt="" style="width:220px;margin:0 auto"><h1 style="margin-top:16px">MusicMentor has a new home.</h1><p class="mute" style="margin:12px auto 24px;max-width:310px">Tap once. Your lessons, scores, points and streak go with you.</p><a class="btn" id="mv" href="${esc(newHome)}#move=${encodeURIComponent(makeCode())}" target="_blank" rel="noopener">Move me and my progress ${ARROW}</a><button class="link" data-go="stay">Not now</button></div>`, { bare: true });
+  },
+  stay() { newHome = ''; go('today'); },
+  arrived() {
+    const ios = isIOS && !installed();
+    show(`<div style="text-align:center;padding-top:4vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:130px;margin:0 auto"><h1 style="margin-top:16px">Welcome back, ${esc(S.name)}.</h1><p class="mute" style="margin:10px auto 18px;max-width:320px">Your progress is here: ${cur()} lesson${cur() === 1 ? '' : 's'} passed and ${allPts()} points.</p></div>${ios ? `<div class="box card"><b class="hand" style="font-weight:400;font-size:23px">Put it on your Home Screen</b>${['Tap the <strong>Share</strong> button.', 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Open MusicMentor from the new icon. Your progress will be inside.', 'Delete the old icon.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>` : ''}<button class="${ios ? 'link' : 'btn'}" data-go="today" style="margin-top:14px">Carry on ${ios ? 'here' : 'singing ' + ARROW}</button>`, { bare: true });
+  },
   welcome() {
     const inst = !installed() && isIOS ? `<div class="box card sm" style="margin-top:14px"><b>On iPhone, do this first.</b> Tap the Share button in Safari, choose <b>Add to Home Screen</b>, then open MusicMentor from there. Progress made in Safari does not move across.</div>` : '';
     show(`<div class="hero"><p class="hand" style="position:absolute;left:24px;top:calc(env(safe-area-inset-top) + 10px);font-size:24px;line-height:1.05;transform:rotate(-6deg)">Music<br>Mentor</p><img src="art/hero.webp" width="1170" height="1320" alt="A singer in a yellow headwrap singing into a microphone"></div>
@@ -112,7 +129,8 @@ const Screens = {
     const [h, m] = S.time.split(':').map(Number);
     show(`<div class="hero" style="background:var(--deep);color:var(--cream)"><div style="padding:18px 26px 0;height:min(42vh,370px);display:flex;flex-direction:column"><p class="hand" style="font-size:23px;line-height:1.05;transform:rotate(-4deg);transform-origin:left">Same time.<br>Every day.</p><p style="font:18px var(--serif);margin-top:10px;line-height:1.2">Your lesson opens at</p><p class="big" style="font-size:72px;margin-top:8px">${(h % 12 || 12) + ':' + String(m).padStart(2, '0')}<span style="font-size:26px;letter-spacing:0"> ${h < 12 ? 'am' : 'pm'}</span></p></div><img src="art/night.webp" alt="" style="position:absolute;left:0;right:0;bottom:0;width:100%;max-height:none"></div>
     <h2 style="font-size:30px;margin-top:20px">Set an alarm to sing.</h2><div style="margin:8px 0 14px">${[isIOS ? 'Open the <strong>Clock</strong> app and tap <strong>Alarms</strong>.' : 'Open the clock app on your phone.', `Tap <strong>+</strong> and set it for <strong>${clock(S.time)}</strong>.`, isIOS ? 'Tap <strong>Repeat</strong> and choose every day.' : 'Set it to repeat every day.', 'Name it <strong>Sing a little</strong> and save.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>
-    <button class="btn" data-go="${S.range ? 'today' : 'range'}">${S.range ? 'Done' : 'Next: find your range'} ${ARROW}</button><a class="link" href="${calendarLink()}" target="_blank" rel="noopener">Or add it to Google Calendar</a>`, { bare: true });
+    <button class="btn" id="al">I have set it ${ARROW}</button><button class="link" data-go="${S.range ? 'today' : 'range'}">${S.range ? 'Back to Today' : 'Do this later'}</button><a class="link" href="${calendarLink()}" target="_blank" rel="noopener">Or add it to Google Calendar</a>`, { bare: true });
+    on('#al', () => { S.alarm = S.time; save(); go(S.range ? 'today' : 'range'); });
   },
   today() {
     const i = cur(), a = active(), m = monday(), st = streak(), t = day(), fin = i >= LESSONS.length, open = !fin && isOpen(i), hr = now().getHours();
@@ -124,7 +142,7 @@ const Screens = {
     <p class="mute" style="font-size:15px">${text}</p>
     ${fin ? '' : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">Lesson ${i + 1}: ${esc(LESSONS[i].title)}</h2><p class="sm" style="margin:8px 0 12px">${LESSONS[i].mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:22px!important;padding:8px!important">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
     <div><h3>This week</h3><div class="week">${wk}</div></div>
-    <div class="two"><button class="tile pink" data-go="${S.range ? 'sing/' + nx.id : 'range'}"><b>Practise</b><span class="sm">${S.range ? nx.title + '. 1 min.' : 'First, find your range. 1 min.'}</span></button><button class="tile deep" data-go="league"><b>${weekPts()} points</b><span class="sm">this week</span></button></div>
+    ${alarmRow()}<div class="two"><button class="tile pink" data-go="${S.range ? 'sing/' + nx.id : 'range'}"><b>Practise</b><span class="sm">${S.range ? nx.title + '. 1 min.' : 'First, find your range. 1 min.'}</span></button><button class="tile deep" data-go="league"><b>${weekPts()} points</b><span class="sm">this week</span></button></div>
     ${!installed() && isIOS ? '<p class="sm mute">Tip: tap Share, then Add to Home Screen, and open it from there. Progress in Safari stays in Safari.</p>' : ''}</div>`, { tab: 'today' });
   },
   learn() {
@@ -234,7 +252,7 @@ const Screens = {
     show(`<div class="row between" style="align-items:flex-start"><div class="grow"><h1>Your progress</h1><p class="say">${S.takes.length ? S.takes.length + (S.takes.length > 1 ? ' takes so far.' : ' take so far.') : 'Your first take is waiting.'}</p></div><button data-go="setup" aria-label="Your details and settings"><img src="art/av_${S.face}.webp" width="64" height="64" alt=""></button></div>
     <div class="stack" style="margin-top:16px"><div class="box card"><h3 style="margin-bottom:10px">Practice scores</h3>${ch}</div><div class="three"><div class="mint"><span class="sm">Best score</span><b>${b || '–'}</b></div><div class="pink"><span class="sm">Streak</span><b>${streak()}</b></div><div class="mint"><span class="sm">Lessons</span><b>${cur()}/${LESSONS.length}</b></div></div>
     <button class="box deep" data-go="range" style="padding:16px 18px;border-radius:var(--rough);background:var(--deep);color:var(--cream)"><span class="sm">Comfortable range</span><span class="big" style="display:block;font-size:34px;margin-top:4px">${S.range && !S.range.est ? Voice.noteName(S.range.lo) + ' to ' + Voice.noteName(S.range.hi) : 'Measure it'}</span></button>
-    ${S.takes.length ? `<div><h3 style="margin-bottom:6px">Last takes</h3>${S.takes.slice(-5).reverse().map(t => `<div class="row between" style="min-height:44px;border-bottom:1.5px dashed #CDBFA5"><span>${exName(t.x)}</span><span class="row"><span class="sm mute">${t.d === day() ? 'Today' : new Date(t.d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><b class="hand" style="font-weight:400;font-size:24px;width:36px;text-align:right">${t.s}</b></span></div>`).join('')}</div>` : `<button class="btn" data-go="practise">Practise now ${ARROW}</button>`}<button class="link" data-go="setup">Your details and settings</button></div>`, { tab: 'progress' });
+    ${S.takes.length ? `<div><h3 style="margin-bottom:6px">Last takes</h3>${S.takes.slice(-5).reverse().map(t => `<div class="row between" style="min-height:44px;border-bottom:1.5px dashed #CDBFA5"><span>${exName(t.x)}</span><span class="row"><span class="sm mute">${t.d === day() ? 'Today' : new Date(t.d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><b class="hand" style="font-weight:400;font-size:24px;width:36px;text-align:right">${t.s}</b></span></div>`).join('')}</div>` : `<button class="btn" data-go="practise">Practise now ${ARROW}</button>`}${alarmRow()}<button class="link" data-go="backup">Save or move my progress</button><button class="link" data-go="setup">Your details and settings</button></div>`, { tab: 'progress' });
   },
   league() {
     const r = [['Lesson finished', 10], ['Test passed', 10], ['Practice take, up to 5 a day', 5], ['Beat your best score', 15]];
@@ -294,4 +312,15 @@ function trail(cv) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range'].includes(screen)) go('practise'); else if (!document.hidden && ['today', 'learn'].includes(screen)) go(screen); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 if (navigator.storage && navigator.storage.persist && S.name) navigator.storage.persist();
-go(S.name ? 'today' : 'welcome');
+/* arriving from the old address with progress in the link */
+const inbound = (() => { const m = location.hash.match(/^#move=(.+)$/); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } })();
+let arrived = false;
+if (inbound) {
+  let seen = ''; try { seen = localStorage.getItem(KEY + '.from') || ''; } catch (e) { }
+  const n = seen === mark(inbound) ? null : readCode(inbound);
+  if (n && (!S.log.length || confirm('Replace the progress on this phone with the one you are bringing?'))) { S = n; save(); arrived = true; try { localStorage.setItem(KEY + '.from', mark(inbound)); } catch (e) { } }
+  /* on an iPhone the link keeps the code, so the new Home Screen icon opens with the progress inside it */
+  if (!isIOS || installed()) history.replaceState(null, '', location.pathname);
+}
+go(arrived ? 'arrived' : S.name ? 'today' : 'welcome');
+if (!arrived) checkMoved();
