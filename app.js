@@ -74,14 +74,14 @@ function calendarLink() {
 
 /* ---- progress code: carries a singer's progress to a new phone or a new web address ---- */
 function makeCode() {
-  const o = { v: 3, n: S.name, f: S.face, t: S.time, u: S.upd, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.t, t.x, t.s]), g: S.pts };
+  const o = { v: 3, n: S.name, f: S.face, t: S.time, u: S.upd, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.t, t.x, t.s]), g: S.pts, m: S.miss };
   return 'MM1.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
 }
 function readCode(c) {
   const m = c.replace(/\s+/g, '').match(/MM1\.([A-Za-z0-9+/=]+)/); if (!m) return null;
   try {
     const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), x => x.charCodeAt(0)))), now3 = o.v === 3, k = Array.isArray(o.k) ? o.k : [];
-    const n = State.clean({ name: o.n, face: o.f, time: o.t, upd: now3 ? o.u : 1, range: o.r, lessons: o.l, best: o.b, rub: o.v >= 2 ? State.RUB : 0, pts: now3 ? o.g : { code2: o.g || {} },
+    const n = State.clean({ name: o.n, face: o.f, time: o.t, upd: now3 ? o.u : 1, range: o.r, lessons: o.l, best: o.b, miss: o.m, rub: o.v >= 2 ? State.RUB : 0, pts: now3 ? o.g : { code2: o.g || {} },
       takes: k.map((q, i) => now3 ? { t: q[0], d: day(new Date(q[0])), x: q[1], s: q[2] } : { t: new Date(q[0] + 'T12:00').getTime() + i, d: q[0], x: q[1], s: q[2] }) }, ANY);
     return n.name ? { ...n, alarm: '' } : null;
   } catch (e) { return null; }
@@ -93,7 +93,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '1.9';
+const VERSION = '1.10';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -255,10 +255,10 @@ const Screens = {
     const nx = nextEx();
     show(`<div class="stack"><div class="row between" style="align-items:flex-start"><div class="grow"><h1>${hr < 12 ? 'Morning' : hr < 16 ? 'Afternoon' : 'Evening'},<br>${esc(S.name)}.</h1><p class="say">${line}</p></div><button data-go="settings" aria-label="Settings" style="text-align:center"><img src="art/av_${S.face}.webp" alt="" width="84" height="84"><span class="hand" style="font-size:18px;white-space:nowrap">${st}-day streak</span></button></div>
     <p class="mute" style="font-size:15px">${text}</p>
-    ${fin ? (appraised(lv) ? '' : apCard(lv)) : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">${called(i)}: ${esc(L(i).title)}</h2><p class="sm" style="margin:8px 0 12px">${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:22px!important;padding:8px!important">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
+    ${fin ? (appraised(lv) ? '' : apCard(lv)) : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">${called(i)}: ${esc(L(i).title)}</h2><p class="sm" style="margin:8px 0 12px">${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:min(22px,5.3vw)!important;padding:8px!important;gap:8px">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
     <div><h3>This week</h3><div class="week">${wk}</div></div>
     <div class="two"><button class="tile pink" data-go="${S.range ? 'sing/' + nx.id : 'range'}"><b>Practise</b><span class="sm">${S.range ? nx.title + '. 1 min.' : 'First, find your range. 1 min.'}</span></button><button class="tile deep" data-go="league"><b>${weekPts()} points</b><span class="sm">this week</span></button></div>
-    ${coachCard()}
+    ${open ? '' : againCard()}${coachCard()}
     ${!installed() && isIOS ? '<p class="sm mute">Tip: tap Share, then Add to Home Screen, and open it from there. Progress in Safari stays in Safari.</p>' : ''}</div>`, { tab: 'today' });
   },
   learn(a) {
@@ -284,22 +284,25 @@ const Screens = {
   },
   test(n) {
     const i = +n, l = L(i); if (!l || !isOpen(i)) return go('learn');
-    let k = 0, right = 0, snd = null; leave = () => snd && snd.stop();
+    const old = due().filter(q => q[0] !== i).slice(0, 2), list = [...old, ...[0, 1, 2].map(j => [i, j])]; let k = 0, right = 0;
     const ask = () => {
-      const q = l.test[k], opts = q.a.map((t, j) => ({ t, ok: j === 0 })).sort(() => Math.random() - .5);
-      show(`${back('lesson/' + i)}<div class="bar" role="img" aria-label="Question ${k + 1} of 3"><i style="width:${(k + 1) / 3 * 100}%"></i></div><p class="hand mute" style="font-size:20px;margin:16px 0 4px">Question ${k + 1} of 3</p><h1 style="font-size:31px;line-height:1.12;margin-bottom:20px">${esc(q.q)}</h1>${q.play ? `<button class="btn line" id="hear" style="margin-bottom:14px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 26).replace('<svg', '<svg style="color:inherit"')}Play the notes</button>` : ''}<div class="stack" style="gap:10px">${opts.map((o, j) => `<button class="opt" data-o="${j}">${esc(o.t)}</button>`).join('')}</div><div id="why" style="margin-top:18px"></div>`, { bare: true });
-      on('#hear', () => { if (snd) snd.stop(); snd = playNotes(q.play); });
-      view.querySelectorAll('.opt').forEach(b => on(b, () => {
-        const o = opts[+b.dataset.o]; if (o.ok) right++;
-        view.querySelectorAll('.opt').forEach((x, j) => { x.disabled = true; if (opts[j].ok) { x.classList.add('right'); x.insertAdjacentHTML('beforeend', `<span style="width:24px;flex-shrink:0">${TICK}</span>`); } else if (x === b) x.classList.add('wrong'); });
-        $('#why').innerHTML = `<p class="hand" style="font-size:26px;color:${o.ok ? 'var(--teal)' : 'var(--rust)'}">${o.ok ? 'Correct!' : 'Not that one.'}</p><p style="margin:2px 0 16px">${esc(q.why)}</p><button class="btn" id="nx">${k < 2 ? 'Next question' : 'See my result'} ${ARROW}</button>`;
-        on('#nx', () => { k++; k < 3 ? ask() : done(); }); $('#nx').scrollIntoView({ block: 'end', behavior: 'smooth' });
-      }));
+      const [ql, j] = list[k], was = k < old.length;
+      question(ql, j, { to: 'lesson/' + i, at: (k + 1) / list.length, before: was, label: was ? 'From an earlier lesson' : `Question ${j + 1} of 3`, next: k < old.length - 1 ? 'One more from before' : was ? 'Now the test' : j < 2 ? 'Next question' : 'See my result' }, ok => { if (ok && !was) right++; }, () => { k++; k < list.length ? ask() : done(); });
     };
     const done = () => {
       const ok = right >= 2, was = passed(i);
       if (ok) { const o = S.lessons[i] || {}; S.lessons[i] = { passed: o.passed || Date.now(), score: Math.max(o.score || 0, right) }; save(); if (!was) { earn(20); } }
       show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + after(i)) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button>${acct ? '' : '<button class="link" data-go="account" style="color:var(--teal)">Save this online so you never lose it</button>'}<button class="link" data-go="today">Back to Today</button>` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
+    };
+    ask();
+  },
+  /* questions missed before, on their own: for a day when no new lesson is open */
+  again() {
+    const list = due().slice(0, 5); if (!list.length) return go('today'); let k = 0, right = 0;
+    const ask = () => { const [i, j] = list[k]; question(i, j, { to: 'today', at: (k + 1) / list.length, before: true, label: `${k + 1} of ${list.length}, from before`, next: k < list.length - 1 ? 'Next question' : 'Finish' }, ok => { if (ok) right++; }, () => { k++; k < list.length ? ask() : done(); }); };
+    const done = () => {
+      earn(0); const w = weakEx(), all = right === list.length, nx = nextEx();
+      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/${list.length}</p><h1 style="font-size:32px;margin-top:12px">${all ? 'You got ' + (list.length > 1 ? 'them' : 'it') + ' this time.' : right ? 'Some of it is sticking.' : 'Not yet. Go back to the lesson.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:310px">A question leaves this list when you get it right on 3 different days. The ones you missed come back tomorrow.</p><button class="btn" data-go="${S.range ? 'sing/' + nx.id : 'range'}">${w && w === nx ? 'Now fix ' + w.title : 'Now sing something'} ${ARROW}</button><button class="link" data-go="today">Back to Today</button></div>`, { bare: true });
     };
     ask();
   },
@@ -372,7 +375,7 @@ const Screens = {
     const n = +a, ap = disk.get('.ap'); if (!ap || ap.n !== n || !ap.end) return go('learn'); const { sung, avg, g } = apMark(ap), v = LEVELS[n], weakEx = ap.ex.filter((x, i) => sung[i] < 60), weakL = [...new Set(ap.miss)];
     show(`${back('learn')}<div style="text-align:center"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:120px;margin:0 auto 12px"><p class="hand" style="font-size:22px;color:var(--rust)">${v.name} appraisal</p><p class="big">${avg}</p><h1 style="font-size:32px;margin-top:8px">${g ? GRADES[g] + '.' : 'Not yet.'}</h1><p class="mute" style="margin:8px auto 0;max-width:310px">${g ? (n < 3 ? `${LEVELS[n + 1].name} level is open. The marking is stricter there.` : 'You have finished all 3 levels.') : avg < 60 && ap.right < 7 ? 'You needed 60 for singing and 7 of the 10 questions.' : avg < 60 ? 'The questions were fine. You needed 60 for singing.' : 'The singing was fine. You needed 7 of the 10 questions.'}</p></div>
     <div class="box card" style="margin-top:18px">${ap.ex.map((x, i) => `<div class="row between" style="min-height:40px;border-bottom:1.5px dashed #CDBFA5"><span>${exName(x)}<br><span class="sm mute">Tries: ${ap.got[i].join(' and ')}</span></span><b class="hand" style="font-size:24px">${sung[i]}</b></div>`).join('')}<div class="row between" style="min-height:44px"><span>Questions</span><b class="hand" style="font-size:24px">${ap.right}/10</b></div></div>
-    ${weakEx.length || weakL.length ? `<h3 style="margin:20px 0 10px">Work on these</h3><div class="stack" style="gap:8px">${weakEx.map(x => `<button class="opt" data-go="sing/${x}"><span><b>Sing ${exName(x)}</b><br><span class="sm">Get it to 60 or more in practice</span></span></button>`).join('')}${weakL.map(k => isOpen(k) ? `<button class="opt" data-go="lesson/${k}"><span><b>${esc(L(k).title)}</b><br><span class="sm">Go through it again</span></span></button>` : `<p class="opt"><span><b>${esc(L(k).title)}</b><br><span class="sm">You will get to this lesson.</span></span></p>`).join('')}</div>` : ''}
+    ${weakEx.length || weakL.length ? `<h3 style="margin:20px 0 10px">Work on these</h3><div class="stack" style="gap:8px">${weakEx.map(x => `<button class="opt" data-go="sing/${x}"><span><b>Sing ${exName(x)}</b><br><span class="sm">Get it to 60 or more in practice</span></span></button>`).join('')}${weakL.map(k => isOpen(k) ? `<button class="opt" data-go="lesson/${k}"><span><b>${esc(L(k).title)}</b><br><span class="sm">Go through it again</span></span></button>` : `<p class="opt"><span><b>${esc(L(k).title)}</b><br><span class="sm">You will get to this lesson.</span></span></p>`).join('')}</div>${weakL.length ? '<p class="sm mute" style="margin-top:10px">The questions you missed will come back in later tests.</p>' : ''}` : ''}
     ${!g && apWait(n) ? `<p class="mute" style="margin-top:16px">You can try again ${apWait(n)}.</p>` : ''}<button class="btn" data-go="${g && n < 3 ? 'learn' : 'today'}" style="margin-top:20px">${g && n < 3 ? 'See the next level' : 'Back to Today'} ${ARROW}</button>`, { bare: true });
   },
   free() {
@@ -453,7 +456,7 @@ const coachCard = () => { const n = Coach.note(S); return n.need ? '' : `<button
 /* ---- levels, reading lessons and appraisals ---- */
 const GRADES = ['', 'Pass', 'Merit', 'Distinction'], WAIT = 2 * 864e5;
 const exOpen = e => e.lv <= level() || S.best[e.id] !== undefined;   /* an exercise already sung stays open */
-const exList = (q, nx) => `<h3 class="sh" style="margin:${q > 1 ? 14 : 0}px 0 0">${LEVELS[q].name}</h3>${q > level() ? `<p class="sm mute">Opens after the ${LEVELS[q - 1].name} appraisal.</p>` : ''}${Voice.EX.filter(e => e.lv === q && exOpen(e)).map(e => `<button class="opt" data-go="sing/${e.id}" ${e === nx ? 'style="background:var(--sun)!important"' : ''}><span><b style="font:800 20px/1.2 var(--serif)">${e.title}</b><br><span class="sm">${e.sub}</span></span><span class="hand" style="font-size:24px;text-align:right;white-space:nowrap">${S.best[e.id] !== undefined ? 'Best ' + S.best[e.id] : e === nx ? 'Next' : ''}</span></button>`).join('')}`;
+const exList = (q, nx) => `<h3 class="sh" style="margin:${q > 1 ? 14 : 0}px 0 0">${LEVELS[q].name}</h3>${q > level() ? `<p class="sm mute">Opens after the ${LEVELS[q - 1].name} appraisal.</p>` : ''}${Voice.EX.filter(e => e.lv === q && exOpen(e)).map(e => `<button class="opt" data-go="sing/${e.id}" ${e === nx ? 'style="background:var(--sun)!important"' : ''}><span><b style="font:800 20px/1.2 var(--serif)">${e.title}</b><br><span class="sm">${e === weakEx() ? `Last time you got ${S.takes.filter(t => t.x === e.id).pop().s}. Get it to 60.` : e.sub}</span></span><span class="hand" style="font-size:24px;text-align:right;white-space:nowrap">${S.best[e.id] !== undefined ? 'Best ' + S.best[e.id] : e === nx ? 'Next' : ''}</span></button>`).join('')}`;
 const lessonEnd = (i, l) => `<h3 style="margin:22px 0 10px">Hold on to this</h3><div class="stack" style="gap:8px">${l.points.map(p => `<p class="li">${esc(p)}</p>`).join('')}</div>
     <div class="box pink" style="margin-top:18px"><b class="hand" style="font-weight:400;font-size:22px">When you sing</b><p>${esc(l.sing)}</p></div><div class="box card" style="margin-top:12px"><b class="hand" style="font-weight:400;font-size:22px">Try it today</b><p>${esc(l.home)}</p></div>
     <button class="btn" data-go="test/${i}" style="margin-top:20px">Take the test ${ARROW}</button>`;
@@ -493,10 +496,30 @@ function apNext() {
   const [k, j] = ap.q[ap.i], q = L(k).test[j], opts = mix(q.a.map((t, x) => ({ t, ok: !x }))); let snd = null; leave = () => snd && snd.stop();
   show(`${back('learn')}<div class="bar" role="img" aria-label="Question ${ap.i + 1} of 10"><i style="width:${(ap.i + 1) * 10}%"></i></div><p class="hand mute" style="font-size:20px;margin:16px 0 4px">Question ${ap.i + 1} of 10</p><h1 style="font-size:30px;line-height:1.14;margin-bottom:20px">${esc(q.q)}</h1>${q.play ? '<button class="btn line" id="hear" style="margin-bottom:14px">Play the notes</button>' : ''}<div class="stack" style="gap:10px">${opts.map((o, x) => `<button class="opt" data-o="${x}">${esc(o.t)}</button>`).join('')}</div>`, { bare: true });
   on('#hear', () => { if (snd) snd.stop(); snd = playNotes(q.play); });
-  view.querySelectorAll('.opt').forEach(b => on(b, () => { view.querySelectorAll('.opt').forEach(x => { x.disabled = true; }); if (opts[+b.dataset.o].ok) ap.right++; else ap.miss.push(k); ap.i++; keep(); apNext(); }));
+  view.querySelectorAll('.opt').forEach(b => on(b, () => { view.querySelectorAll('.opt').forEach(x => { x.disabled = true; }); const ok = opts[+b.dataset.o].ok; if (ok) ap.right++; else ap.miss.push(k); mind(k, j, ok); ap.i++; keep(); apNext(); }));
 }
-/* the next exercise: what the coach is working on, else the first not yet scored 70, else the lowest best score */
-function nextEx() { const n = Coach.note(S); if (n.id && n.id !== 'none') return Voice.EX.find(e => e.id === n.ex); const l = Voice.EX.filter(e => e.lv === level()); return l.find(e => (S.best[e.id] || 0) < 70) || l.sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
+/* ---- weak topics come back ---- */
+/* missed questions due today, as [lesson, place in its test]. One from a lesson not reached yet waits until it has been taught */
+const due = () => State.due(S, day()).map(i => i.split('.').map(Number)).filter(([k, j]) => L(k) && L(k).test[j] && (passed(k) || lvl(k) < level()));
+function mind(k, j, right) { const was = JSON.stringify(S.miss); State.answered(S, k + '.' + j, right, day(), Date.now()); if (JSON.stringify(S.miss) !== was) save(); }
+/* an exercise left under 60 in both of its last 2 takes, on an earlier day. The one waiting longest comes first */
+function weakEx() { const last = {}; S.takes.forEach(t => { (last[t.x] = last[t.x] || []).push(t); }); return Voice.EX.filter(e => last[e.id] && exOpen(e)).map(e => ({ e, l: last[e.id].slice(-2) })).filter(o => o.l.every(t => t.s < 60) && o.l[o.l.length - 1].d < day()).sort((a, b) => a.l[a.l.length - 1].t - b.l[b.l.length - 1].t).map(o => o.e)[0]; }
+const againCard = () => { const n = due().length; return n ? `<button class="box card row" data-go="again" style="width:100%"><span class="grow"><span class="hand" style="font-size:20px;color:var(--rust)">Back again</span><br><b>${n > 1 ? n + ' questions you missed' : 'A question you missed'}</b><br><span class="sm">Can you get ${n > 1 ? 'them' : 'it'} right this time?</span></span>${ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4)}</button>` : ''; };
+/* one question on the screen, marked as soon as it is answered */
+function question(i, j, o, answered, next) {
+  const q = L(i).test[j], opts = mix(q.a.map((t, x) => ({ t, ok: !x }))); let snd = null; leave = () => snd && snd.stop();
+  show(`${back(o.to)}<div class="bar" role="img" aria-label="${o.label}"><i style="width:${o.at * 100}%"></i></div><p class="hand mute" style="font-size:20px;margin:16px 0 4px${o.before ? ';color:var(--rust)' : ''}">${o.label}</p><h1 style="font-size:31px;line-height:1.12;margin-bottom:20px">${esc(q.q)}</h1>${q.play ? `<button class="btn line" id="hear" style="margin-bottom:14px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 26).replace('<svg', '<svg style="color:inherit"')}Play the notes</button>` : ''}<div class="stack" style="gap:10px">${opts.map((p, x) => `<button class="opt" data-o="${x}">${esc(p.t)}</button>`).join('')}</div><div id="why" style="margin-top:18px">${o.before && o.to !== 'today' ? '<p class="sm mute">You missed this one before. It does not count towards this test.</p>' : ''}</div>`, { bare: true });
+  on('#hear', () => { if (snd) snd.stop(); snd = playNotes(q.play); });
+  view.querySelectorAll('.opt').forEach(b => on(b, () => {
+    const p = opts[+b.dataset.o]; mind(i, j, p.ok); answered(p.ok);
+    view.querySelectorAll('.opt').forEach((x, y) => { x.disabled = true; if (opts[y].ok) { x.classList.add('right'); x.insertAdjacentHTML('beforeend', `<span style="width:24px;flex-shrink:0">${TICK}</span>`); } else if (x === b) x.classList.add('wrong'); });
+    const m = S.miss[i + '.' + j], back1 = !p.ok ? 'You will see this question again on another day.' : o.before && m ? (m.n > 2 ? 'That is 3 times now. You know this one.' : `It comes back in ${m.n === 1 ? 3 : 7} days, to be sure.`) : '';
+    $('#why').innerHTML = `<p class="hand" style="font-size:26px;color:${p.ok ? 'var(--teal)' : 'var(--rust)'}">${p.ok ? 'Correct!' : 'Not that one.'}</p><p style="margin:2px 0 ${back1 ? 6 : 16}px">${esc(q.why)}</p>${back1 ? `<p class="sm mute" style="margin-bottom:16px">${back1}</p>` : ''}<button class="btn" id="nx">${o.next} ${ARROW}</button>${o.before && !p.ok ? `<button class="link" data-go="lesson/${i}">Go back to ${esc(L(i).title)}</button>` : ''}`;
+    on('#nx', next); $('#nx').scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }));
+}
+/* the next exercise: what the coach is working on, else one left weak on an earlier day, else the first not yet scored 70, else the lowest best score */
+function nextEx() { const n = Coach.note(S); if (n.id && n.id !== 'none') return Voice.EX.find(e => e.id === n.ex); const w = weakEx(); if (w) return w; const l = Voice.EX.filter(e => e.lv === level()); return l.find(e => (S.best[e.id] || 0) < 70) || l.sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
 function noMic(e) {
   leave = null; Voice.close(); const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
   show(`${back('practise')}<h1 style="font-size:34px">${denied ? 'The microphone is switched off.' : 'We could not find a microphone.'}</h1><p class="mute" style="margin:12px 0 22px">${denied ? (isIOS ? 'Close MusicMentor completely, open it again and tap Allow when it asks. If it does not ask, open the iPhone Settings app, tap Apps, tap Safari, tap Microphone and choose Ask or Allow.' : 'Allow the microphone for this site in your browser settings, then try again.') : 'Check that no other app or call is using it, then try again.'}</p><button class="btn" data-go="practise">Try again ${ARROW}</button>`, { bare: true });
