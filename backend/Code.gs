@@ -12,7 +12,6 @@ function setup() {
   Object.keys(TABS).forEach(n => {
     let sh = ss.getSheetByName(n); if (!sh) sh = ss.insertSheet(n);
     const h = TABS[n]; sh.getRange(1, 1, sh.getMaxRows(), h.length).setNumberFormat('@');
-    if (n === 'Singers') sh.getRange(2, 3, sh.getMaxRows() - 1, 5).setNumberFormat('0');
     sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold'); sh.setFrozenRows(1);
     if (n === 'Singers') { sh.setColumnWidth(1, 220); sh.getRange(1, DATA, sh.getMaxRows(), 1).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP); }
   });
@@ -59,7 +58,7 @@ const ACTIONS = {
       const s = JSON.parse(c.get(k) || 'null'); if (!s) stop_('old');
       if (s.h !== hash_(m + String(q.code || '').replace(/\D/g, ''))) { if (++s.n >= 5) { c.remove(k); stop_('old'); } c.put(k, JSON.stringify(s), 900); stop_('wrong'); }
       c.remove(k); const key = hex_(rand_()) + hex_(rand_()).slice(0, 16), t = stamp_();
-      tab_('Sign-ins').appendRow([hash_(key), m, t, t]);
+      put_(tab_('Sign-ins'), [hash_(key), m, t, t]);
       return { key, state: keep_(m, q.state, q.tz) };
     });
   },
@@ -67,7 +66,7 @@ const ACTIONS = {
   /* 3. this phone wants reminders */
   phone: q => {
     const m = who_(q), u = push_(q.address);
-    return locked_(() => { const sh = tab_('Phones'), r = row_(sh, u); if (r) sh.getRange(r, 1, 1, 5).setValues([[u, m, stamp_(), '', '0']]); else { if (rows_(sh, 2).filter(x => x[1] === m).length >= 6) stop_('many'); sh.appendRow([u, m, stamp_(), '', '0']); } return {}; });
+    return locked_(() => { const sh = tab_('Phones'), r = row_(sh, u); if (r) sh.getRange(r, 1, 1, 5).setValues([[u, m, stamp_(), '', '0']]); else { if (rows_(sh, 2).filter(x => x[1] === m).length >= 6) stop_('many'); put_(sh, [u, m, stamp_(), '', '0']); } return {}; });
   },
   noPhone: q => { const m = who_(q); return locked_(() => { const sh = tab_('Phones'), r = row_(sh, String(q.address || '')); if (r && sh.getRange(r, 2).getValue() === m) sh.deleteRow(r); return {}; }); },
   test: q => {
@@ -83,6 +82,8 @@ const ACTIONS = {
 /* ---- the sheet ---- */
 let book; const tab_ = n => (book = book || SpreadsheetApp.openById(P.getProperty('SHEET'))).getSheetByName(n);
 const rows_ = (sh, w) => { const n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, w).getValues().map(r => r.map(String)) : []; };
+/* plain text cells, so Google never turns 19:00 or a date into something else */
+const put_ = (sh, line) => { const r = sh.getLastRow() + 1; if (r > sh.getMaxRows()) sh.insertRowsAfter(r - 1, 50); sh.getRange(r, 1, 1, line.length).setNumberFormat('@').setValues([line]); };
 const row_ = (sh, key) => { const i = rows_(sh, 1).findIndex(r => r[0] === key); return i < 0 ? 0 : i + 2; };
 function locked_(f) { const l = LockService.getScriptLock(); if (!l.tryLock(20000)) stop_('busy'); try { const r = f(); SpreadsheetApp.flush(); return r; } finally { l.releaseLock(); } }
 const tz_ = z => { try { Utilities.formatDate(new Date(), String(z), 'HH'); return /^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(z) ? z : 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } };
@@ -91,8 +92,8 @@ function keep_(m, state, zone) {
   const sh = tab_('Singers'), r = row_(sh, m), old = r ? sh.getRange(r, 1, 1, DATA).getValues()[0] : null, z = tz_(zone);
   let had = null; if (old && old[DATA - 1]) had = JSON.parse(old[DATA - 1]);   /* unreadable data stops here, so it is never overwritten */
   const s = had ? State.merge(had, state) : State.clean(state), t = State.stats(s, today_(z)), json = JSON.stringify(s); if (json.length > 49000) stop_('big');
-  const line = [m, s.name, t.done, t.week, t.total, t.streak, t.best, t.last, s.time, z, old ? String(old[10]) : stamp_(), stamp_(), json];
-  if (r) sh.getRange(r, 1, 1, DATA).setValues([line]); else sh.appendRow(line);
+  const line = [m, s.name, String(t.done), String(t.week), String(t.total), String(t.streak), String(t.best), t.last, s.time, z, old ? String(old[10]) : stamp_(), stamp_(), json];
+  if (r) sh.getRange(r, 1, 1, DATA).setValues([line]); else put_(sh, line);
   return s;
 }
 

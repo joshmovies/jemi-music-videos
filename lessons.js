@@ -62,5 +62,23 @@ const LESSONS = [
     test: [
       { q: 'What is the beat?', a: ['The steady pulse of the music', 'The words of the song', 'The loudest note'], why: 'It is what your foot taps to.' },
       { q: 'What does tempo tell you?', a: ['How fast the beat goes', 'How high the song is', 'How many singers you need'], why: 'Same heart, different speed.' },
-      { q: 'A song is at 60 BPM. How long is each beat?', a: ['1 second', 'Half a second', '6 seconds'], why: '60 beats in 60 seconds.' }] }
+      { q: 'A song is at 60 BPM. How long is each beat?', a: ['1 second', 'Half a second', '6 seconds'], why: '60 beats in 60 seconds.' }] },
+  { title: 'Doh is home: movable doh and keys', mins: 2, points: ['Doh is the home note, where the tune feels settled.', 'When the key changes, doh moves. That is why we call it movable doh.', "'We're in G' means G is your doh."],
+    sing: 'When the key changes, find the new doh first. Every other note takes its place around it.', home: 'Ask your keyboardist for doh and sing doh, me, soh, doh. Then ask for a different doh and sing it again. What stayed the same?',
+    test: [
+      { q: "The keyboardist says 'we're in G'. Which note is your doh?", a: ['G', 'C', 'A'], why: 'The key takes its name from its home note.' },
+      { q: 'What is the formal name for the home note of a key?', a: ['The tonic', 'The octave', 'The clef'], why: 'Tonic, or keynote. In a major key, sol-fa calls it doh.' },
+      { q: 'Listen. The same tune starts from 2 different places. What changed?', play: [60, 64, 67, 67, 71, 74], a: ['Only the key', 'The tune itself', 'The sol-fa names'], why: 'Both were doh, me, soh. Home moved, and the distances stayed the same.' }] },
+  { title: 'How long to hold a note', mins: 2, points: ['Say 1 beat is a crotchet, or quarter note.', 'A minim lasts 2 beats and a semibreve lasts 4.', 'A quaver lasts half a beat.'],
+    sing: 'When you are told to hold it for 4, count 1, 2, 3, 4 and stop when the next beat arrives.', home: 'Pick a chorus you know and tap your foot. Count how many beats you hold the last note, then hold it for exactly 4.',
+    test: [
+      { q: 'The crotchet is 1 beat. How long is a semibreve?', a: ['4 beats', '2 beats', '1 beat'], why: 'It is the whole loaf. Americans call it a whole note.' },
+      { q: 'Which note lasts 2 beats?', a: ['A minim', 'A quaver', 'A semibreve'], why: 'A minim is half of a semibreve, so Americans call it a half note.' },
+      { q: 'How many quavers fill 1 crotchet beat?', a: ['2', '4', '8'], why: 'Each quaver is half a beat.' }] },
+  { title: 'Changing the key: up a semitone, up a tone', mins: 2, points: ['Moving a whole song to a different key is called transposing.', 'Every note moves by the same distance, so the tune stays the same.', 'Up a semitone is the very next key. Up a tone is 2 semitones.'],
+    sing: 'Your sol-fa stays the same in the new key. Listen for the new doh, then find your note from it.', home: 'On a keyboard app, find the first note of a chorus and sing it through. Then start 2 keys higher, counting black keys too. Did the tune change?',
+    test: [
+      { q: 'What do we call moving a whole song to a different key?', a: ['Transposing', 'Tuning', 'Harmonising'], why: 'Every note moves the same way and by the same distance.' },
+      { q: "You are in C. The MD says 'take it up a tone'. What is the new key?", a: ['D', 'C♯', 'E'], why: 'A tone is 2 semitones: C to C♯, then C♯ to D.' },
+      { q: 'Your line was soh, me, doh in C. What is it in D?', a: ['Still soh, me, doh', 'Lah, fah, ray', 'You need new sol-fa names'], why: 'Your notes moved with doh, so their names stay the same.' }] }
 ];

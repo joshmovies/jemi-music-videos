@@ -1,13 +1,23 @@
-/* MusicMentor app, version 1. Progress is saved on this phone only. */
+/* MusicMentor app. Progress lives on this phone, and online too once the singer signs in with an email. */
 'use strict';
+const API = window.MM_API || 'https://script.google.com/macros/s/AKfycby7o7gswQOh9Shcitx6GILXaDN47PyLYNhJ_2-meuI0ZrCCyYCAJkCfg2oC_VdjNhMr2g/exec';
 const $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KEY = 'musicmentor.v1', FACES = ['chioma', 'david', 'amaka', 'tobi', 'esther', 'kelechi', 'ifeanyi', 'blessing'];
-const fresh = () => ({ name: '', face: 'chioma', time: '19:00', range: null, lessons: {}, takes: [], log: [], best: {}, alarm: '', rub: 2 });
-let S = fresh(), saveOk = true;
-try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) S = { ...S, rub: 0, ...o }; } catch (e) { }
-if (S.rub !== 2) { if (S.takes.length) S.oldTakes = S.takes; S.takes = []; S.best = {}; S.rub = 2; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { if (saveOk) toast('This phone is not letting us save. Turn off Private Browsing.'); saveOk = false; } };
+const KEY = 'musicmentor.v1', FACES = State.FACES, ANY = 9e15;   /* ANY: never judge this phone's own progress by its clock */
+const disk = { get(k) { try { return JSON.parse(localStorage.getItem(KEY + k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+const fresh = () => ({ ...State.fresh(), alarm: '' });
+const DEV = disk.get('.dev') || State.newDev(); disk.set('.dev', DEV);
+/* progress saved by versions 1.0 to 1.4 */
+function upgrade(o) {
+  if (!Array.isArray(o.log)) return o; const { log, ...n } = o, g = {}; log.forEach(l => { g[l.d] = (g[l.d] || 0) + l.p; });
+  n.pts = { [DEV]: g }; n.upd = Date.now(); if (n.rub !== State.RUB) { n.takes = []; n.best = {}; n.rub = State.RUB; }
+  n.takes = (n.takes || []).map((t, i) => ({ t: new Date(t.d + 'T12:00').getTime() + i, ...t })); return n;
+}
+let S = fresh(), saveOk = true, acct = disk.get('.acct');   /* acct: { m: email, key, at: last saved, push: reminder address } */
+{ const o = disk.get(''); if (o) { const u = upgrade(o); S = { ...State.clean(u, ANY), alarm: u.alarm || '' }; } }
+const store = () => { if (!disk.set('', S)) { if (saveOk) toast('This phone is not letting us save. Turn off Private Browsing.'); saveOk = false; } };
+const save = () => { store(); note(); queueSync(); };
+const mine = () => { S.upd = Date.now(); save(); };   /* after changing name, face, time or range */
 
 /* ---- dates, streak, points ---- */
 const now = () => new Date();
@@ -15,11 +25,9 @@ const day = (d = now()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padS
 const plus = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x; };
 const monday = () => { const d = now(); return plus(d, -((d.getDay() + 6) % 7)); };
 const clock = t => { const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };
-const active = () => new Set(S.log.map(l => l.d));
-function streak() { const a = active(); let d = now(), n = 0; if (!a.has(day(d))) d = plus(d, -1); while (a.has(day(d))) { n++; d = plus(d, -1); } return n; }
-const weekPts = () => { const m = day(monday()); return S.log.filter(l => l.d >= m).reduce((s, l) => s + l.p, 0); };
-const allPts = () => S.log.reduce((s, l) => s + l.p, 0);
-function earn(p, why) { S.log.push({ d: day(), p, why }); save(); }
+const active = () => new Set(Object.keys(State.days(S))), stats = () => State.stats(S, day()), begun = () => Object.keys(S.pts).length > 0;
+const streak = () => stats().streak, weekPts = () => stats().week, allPts = () => stats().total;
+function earn(p) { const g = S.pts[DEV] = S.pts[DEV] || {}; g[day()] = (g[day()] || 0) + p; save(); }
 
 /* ---- lessons: the next one opens the day after you pass, at your chosen time ---- */
 const passed = i => S.lessons[i] && S.lessons[i].passed;
@@ -63,32 +71,79 @@ function calendarLink() {
 
 /* ---- progress code: carries a singer's progress to a new phone or a new web address ---- */
 function makeCode() {
-  const by = {}; S.log.forEach(l => { by[l.d] = (by[l.d] || 0) + l.p; });
-  const o = { v: 2, n: S.name, f: S.face, t: S.time, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.d, t.x, t.s]), g: by };
+  const o = { v: 3, n: S.name, f: S.face, t: S.time, u: S.upd, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.t, t.x, t.s]), g: S.pts };
   return 'MM1.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
 }
 function readCode(c) {
   const m = c.replace(/\s+/g, '').match(/MM1\.([A-Za-z0-9+/=]+)/); if (!m) return null;
   try {
-    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), x => x.charCodeAt(0)))), isD = d => /^\d{4}-\d\d-\d\d$/.test(d), num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, n = fresh(), ids = ['free', ...Voice.EX.map(e => e.id)];
-    n.name = String(o.n || '').slice(0, 20); if (!n.name) return null;
-    if (FACES.includes(o.f)) n.face = o.f; if (/^\d\d:\d\d$/.test(o.t)) n.time = o.t;
-    if (o.r && num(o.r.lo, 24, 96) && num(o.r.hi, 24, 96) && o.r.hi > o.r.lo) n.range = { lo: o.r.lo, hi: o.r.hi, ...(o.r.est ? { est: 1 } : {}) };
-    LESSONS.forEach((_, i) => { const l = o.l && o.l[i]; if (l && num(l.passed, 1, Date.now() + 864e5)) n.lessons[i] = { passed: l.passed, score: num(l.score, 0, 3) ? l.score : 2 }; });
-    if (o.v !== 2) { o.b = {}; o.k = []; }
-    ids.forEach(i => { if (o.b && num(o.b[i], 0, 100)) n.best[i] = o.b[i]; });
-    (Array.isArray(o.k) ? o.k : []).forEach(([d, x, s]) => { if (isD(d) && ids.includes(x) && num(s, 0, 100)) n.takes.push({ d, x, s }); });
-    Object.keys(o.g || {}).filter(d => isD(d) && num(o.g[d], 0, 1000)).sort().forEach(d => n.log.push({ d, p: o.g[d], why: 'moved' }));
-    return n;
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), x => x.charCodeAt(0)))), now3 = o.v === 3, k = Array.isArray(o.k) ? o.k : [];
+    const n = State.clean({ name: o.n, face: o.f, time: o.t, upd: now3 ? o.u : 1, range: o.r, lessons: o.l, best: o.b, rub: o.v >= 2 ? State.RUB : 0, pts: now3 ? o.g : { code2: o.g || {} },
+      takes: k.map((q, i) => now3 ? { t: q[0], d: day(new Date(q[0])), x: q[1], s: q[2] } : { t: new Date(q[0] + 'T12:00').getTime() + i, d: q[0], x: q[1], s: q[2] }) }, ANY);
+    return n.name ? { ...n, alarm: '' } : null;
   } catch (e) { return null; }
 }
+/* the same singer's progress is joined; somebody else's replaces what is here, after asking */
+function takeIn(n) {
+  if (begun() && n.name.toLowerCase() !== S.name.toLowerCase()) { if (!confirm(`This is ${n.name}'s progress. Replace ${S.name}'s progress on this phone with it?`)) return false; forget(); S = n; }
+  else S = { ...State.merge(S, n, ANY), alarm: S.alarm };
+  save(); return true;
+}
 
-const VERSION = '1.4';
+const VERSION = '1.5';
+/* ---- online: sign in with an email, keep both copies the same ---- */
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
+const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
+const saying = e => SAY[e && e.why] || (navigator.onLine === false ? 'You are offline. Try again when you have data.' : 'That did not go through. Try again in a moment.');
+async function api(a, o = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
+  try { const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ a, ...o }), signal: c.signal })).json(); if (!j.ok) { const e = new Error(j.why); e.why = j.why; throw e; } return j; } finally { clearTimeout(t); }
+}
+const keepAcct = () => disk.set('.acct', acct);
+const forget = () => { acct = null; keepAcct(); };
+let syncT = 0, syncing = false, dirty = false;
+function queueSync(ms = 1500) { if (!acct) return; dirty = true; clearTimeout(syncT); syncT = setTimeout(sync, ms); }
+async function sync() {
+  if (!acct || syncing || !S.name) return; clearTimeout(syncT); syncing = true; dirty = false; const key = acct.key; let ok = false;
+  try {
+    const j = await api('sync', { key, state: S, tz: TZ });
+    if (acct && acct.key === key) { const was = JSON.stringify(State.clean(S, ANY)); S = { ...State.merge(S, j.state, ANY), alarm: S.alarm }; store(); note(); acct.at = Date.now(); keepAcct(); ok = true; if (JSON.stringify(State.clean(S, ANY)) !== was && ['today', 'learn', 'progress', 'league'].includes(screen)) go(screen); if (screen === 'account') go('account'); }
+  } catch (e) { dirty = true; if (e.why === 'signin' && acct && acct.key === key) { forget(); toast(SAY.signin); } }
+  syncing = false; if (ok && dirty) queueSync();
+}
+addEventListener('online', () => { if (acct) sync(); });
+/* what the reminder should say; the service worker reads it when a reminder arrives */
+function note() { if (!('caches' in window) || !S.name) return; const i = cur(), t = stats(); caches.open('note').then(c => c.put('note.json', new Response(JSON.stringify({ name: S.name, lesson: i < LESSONS.length ? i + 1 : 0, streak: t.streak, last: t.last })))).catch(() => { }); }
+
+/* ---- reminders sent by the app ---- */
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no worker')), 10000))]);
+const bytes = b => Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function remindOn() {
+  if (await Notification.requestPermission() !== 'granted') { const e = new Error('denied'); e.why = 'denied'; throw e; }
+  const { key } = await api('hello'), reg = await swReady(); let sub = await reg.pushManager.getSubscription();
+  if (sub && sub.options && sub.options.applicationServerKey && String(new Uint8Array(sub.options.applicationServerKey)) !== String(bytes(key))) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
+  await api('phone', { key: acct.key, address: sub.endpoint }); acct.push = sub.endpoint; keepAcct(); queueSync(0);
+}
+async function remindOff() {
+  const a = acct && acct.push; if (acct) { if (a) await api('noPhone', { key: acct.key, address: a }); delete acct.push; keepAcct(); }
+  try { const sub = await (await swReady()).pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { }
+}
+/* phones sometimes change their reminder address; tell the backend when that happens */
+async function checkPush() { if (!acct || !acct.push || !canPush()) return; try { const sub = await (await swReady()).pushManager.getSubscription(); if (sub && sub.endpoint !== acct.push) { await api('phone', { key: acct.key, address: sub.endpoint }); acct.push = sub.endpoint; keepAcct(); } else if (!sub || Notification.permission !== 'granted') { const a = acct.push; delete acct.push; keepAcct(); await api('noPhone', { key: acct.key, address: a }); } } catch (e) { } }
+
 /* ---- moving to a new address: moved.json names it, the button carries the singer's progress in the link ---- */
 let newHome = '';
 const okHome = u => { try { const x = new URL(u); return x.protocol === 'https:' && (x.hostname === 'joshmovies.github.io' || x.hostname === 'joshuaediale.com' || x.hostname.endsWith('.joshuaediale.com')) && x.href.split('#')[0] !== location.href.split('#')[0] ? x.href.split('#')[0] : ''; } catch (e) { return ''; } };
 const checkMoved = () => fetch('moved.json', { cache: 'no-store' }).then(q => q.json()).then(j => { newHome = okHome(j.to); if (newHome && S.name && screen === 'today') go('moved'); }).catch(() => { });
 const mark = c => { let h = 0; for (const x of c) h = (h * 31 + x.charCodeAt(0)) | 0; return String(h); };
+
+/* the night picture with the lesson time on it */
+function nightTop(setup, to) {
+  const [h, m] = S.time.split(':').map(Number);
+  return `<div class="hero" style="background:var(--deep);color:var(--cream)">${setup ? '' : `<div style="padding:12px 22px 0;height:44px">${back(to)}</div>`}<div style="padding:${setup ? 18 : 4}px 26px 0;height:min(42vh,370px);display:flex;flex-direction:column"><p class="hand" style="font-size:23px;line-height:1.05;transform:rotate(-4deg);transform-origin:left">Same time.<br>Every day.</p><p style="font:18px var(--serif);margin-top:10px;line-height:1.2">Your lesson opens at</p><p class="big" style="font-size:${(h % 12 || 12) > 9 ? 56 : 72}px;margin-top:8px">${(h % 12 || 12) + ':' + String(m).padStart(2, '0')}<span style="font-size:26px;letter-spacing:0"> ${h < 12 ? 'am' : 'pm'}</span></p></div><img src="art/night.webp" alt="" style="position:absolute;left:0;right:0;bottom:0;width:100%;max-height:none"></div>`;
+}
 
 const Screens = {
   moved() {
@@ -97,13 +152,13 @@ const Screens = {
   stay() { newHome = ''; go('today'); },
   arrived() {
     const ios = isIOS && !installed();
-    show(`<div style="text-align:center;padding-top:4vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:130px;margin:0 auto"><h1 style="margin-top:16px">Welcome back, ${esc(S.name)}.</h1><p class="mute" style="margin:10px auto 18px;max-width:320px">Your progress is here: ${cur()} lesson${cur() === 1 ? '' : 's'} passed and ${allPts()} points.</p></div>${ios ? `<div class="box card"><b class="hand" style="font-weight:400;font-size:23px">Put it on your Home Screen</b>${['Tap the <strong>Share</strong> button.', 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Open MusicMentor from the new icon. Your progress will be inside.', 'Delete the old icon.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>` : ''}<button class="${ios ? 'link' : 'btn'}" data-go="today" style="margin-top:14px">Carry on ${ios ? 'here' : 'singing ' + ARROW}</button>`, { bare: true });
+    show(`<div style="text-align:center;padding-top:4vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:130px;margin:0 auto"><h1 style="margin-top:16px">Welcome back, ${esc(S.name)}.</h1><p class="mute" style="margin:10px auto 18px;max-width:320px">Your progress is here: ${cur()} lesson${cur() === 1 ? '' : 's'} passed and ${allPts()} points.</p></div>${ios ? `<div class="box card"><b class="hand" style="font-weight:400;font-size:23px">Put it on your Home Screen</b>${['Tap the <strong>Share</strong> button.', 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Open MusicMentor from the new icon. Your progress will be inside.', 'Delete the old icon.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>` : ''}<button class="${ios ? 'link' : 'btn'}" data-go="today" style="margin-top:14px">Carry on ${ios ? 'here' : 'singing ' + ARROW}</button>${ios || acct ? '' : '<button class="link" data-go="account">Sign in to keep saving online</button>'}`, { bare: true });
   },
   welcome() {
     const inst = !installed() && isIOS ? `<div class="box card sm" style="margin-top:14px"><b>On iPhone, do this first.</b> Tap the Share button in Safari, choose <b>Add to Home Screen</b>, then open MusicMentor from there. Progress made in Safari does not move across.</div>` : '';
     show(`<div class="hero"><p class="hand" style="position:absolute;left:24px;top:calc(env(safe-area-inset-top) + 10px);font-size:24px;line-height:1.05;transform:rotate(-6deg)">Music<br>Mentor</p><img src="art/hero.webp" width="1170" height="1320" alt="A singer in a yellow headwrap singing into a microphone"></div>
     <h1 style="font-size:46px;margin-top:14px">Sing a little,</h1><p class="hand" style="font-size:37px;line-height:1.05;color:var(--orange);transform:rotate(-2deg);transform-origin:left">every single day.</p>
-    <p class="mute" style="margin-top:12px">A short lesson, a quick test and honest feedback on your voice.</p>${inst}<button class="btn" data-go="setup" style="margin-top:16px">Let's sing ${ARROW}</button><button class="link" data-go="restore">I have a progress code</button>`, { bare: true });
+    <p class="mute" style="margin-top:12px">A short lesson, a quick test and honest feedback on your voice.</p>${inst}<button class="btn" data-go="setup" style="margin-top:16px">Let's sing ${ARROW}</button><button class="link" data-go="account">I already have an account</button>`, { bare: true });
   },
   setup() {
     const first = !S.name;
@@ -113,45 +168,87 @@ const Screens = {
     ${first ? `<div><label for="tm">What time should your lesson open?</label><input id="tm" type="time" value="${S.time}"><p class="sm mute" style="margin-top:7px">Pick a time you can keep. A new lesson opens the day after you pass the last one.</p></div>` : ''}
     <button class="btn" id="ok">${first ? 'Next' : 'Save'} ${ARROW}</button></div>`, { bare: true });
     view.querySelectorAll('[data-f]').forEach(b => on(b, () => { S.face = b.dataset.f; view.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
-    on('#ok', () => { const n = $('#nm').value.trim(); if (!n) { toast('Type your first name'); $('#nm').focus(); return; } S.name = n; if (first) S.time = $('#tm').value || '19:00'; save(); go(first ? 'remind' : 'settings'); });
+    on('#ok', () => { const n = $('#nm').value.trim(); if (!n) { toast('Type your first name'); $('#nm').focus(); return; } S.name = n; if (first) S.time = $('#tm').value || '19:00'; mine(); go(first ? 'remind' : 'settings'); });
   },
   settings() {
     const line = (d, name, val, to) => `<button class="set" data-go="${to}">${ic(d, 26, 2.1)}<span class="grow">${name}</span><span class="val">${val}</span>${ic('<path d="M9 5l7 7-7 7"/>', 18, 2.4)}</button>`;
     show(`<div class="row between"><h1>Settings</h1></div>
     <button class="box sun row" data-go="setup" style="width:100%;margin-top:16px;border-radius:var(--rough);background:var(--sun);padding:14px 16px"><img src="art/av_${S.face}.webp" alt="" width="64" height="64"><span class="grow"><b style="font:800 24px/1.15 var(--serif)">${esc(S.name)}</b><br><span class="sm">Change name or face</span></span></button>
-    <h3 class="sh">Lessons and reminders</h3><div class="sets"><label class="set" for="st">${ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', 26, 2.1)}<span class="grow">Lessons open at</span><input id="st" type="time" value="${S.time}"></label>${line('<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>', 'Daily reminder', S.alarm === S.time ? clock(S.time) : 'Not set', 'remind')}</div>
+    <h3 class="sh">Lessons and reminders</h3><div class="sets"><label class="set" for="st">${ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', 26, 2.1)}<span class="grow">Lessons open at</span><input id="st" type="time" value="${S.time}"></label>${line('<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>', 'Daily reminder', acct && acct.push ? clock(S.time) : S.alarm === S.time ? 'Alarm' : 'Not set', 'remind')}</div>
     <h3 class="sh">Your voice</h3><div class="sets">${line(MIC, 'Comfortable range', S.range && !S.range.est ? Voice.noteName(S.range.lo) + ' to ' + Voice.noteName(S.range.hi) : 'Measure it', 'range')}</div>
-    <h3 class="sh">Your progress</h3><div class="sets">${line('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', 'Save my progress', '', 'backup')}${line('<path d="M12 15V3M7 8l5-5 5 5M4 20h16"/>', 'Restore with a code', '', 'restore')}<button class="set" id="wipe" style="color:var(--rust)">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 26, 2.1)}<span class="grow">Delete everything on this phone</span></button></div>
+    <h3 class="sh">Your progress</h3><div class="sets">${line('<path d="M7 18a4.5 4.5 0 0 1-.6-8.9A6 6 0 0 1 18 10.5a3.8 3.8 0 0 1-.5 7.5zM9.5 13.5l2 2 3.5-4"/>', 'Save online', acct ? 'On' : 'Off', 'account')}${line('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', 'Get a progress code', '', 'backup')}${line('<path d="M12 15V3M7 8l5-5 5 5M4 20h16"/>', 'Restore with a code', '', 'restore')}<button class="set" id="wipe" style="color:var(--rust)">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 26, 2.1)}<span class="grow">Delete everything on this phone</span></button></div>
     ${installed() ? '' : `<h3 class="sh">The app</h3><div class="sets">${line('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>', 'Put it on your Home Screen', '', 'install')}</div>`}
     <p class="sm mute" style="text-align:center;margin-top:20px">MusicMentor by JEMI. Version ${VERSION}</p>`, { tab: 'settings' });
-    $('#st').addEventListener('change', e => { if (!e.target.value) return; const had = S.alarm; S.time = e.target.value; save(); go('settings'); toast(had && had !== S.time ? 'Lessons now open at ' + clock(S.time) + '. Change your alarm too.' : 'Lessons now open at ' + clock(S.time)); });
-    on('#wipe', () => { if (confirm('Delete your lessons, scores and points from this phone? This cannot be undone.')) { S = fresh(); try { localStorage.removeItem(KEY); } catch (e) { } go('welcome'); } });
+    $('#st').addEventListener('change', e => { if (!e.target.value) return; const had = S.alarm; S.time = e.target.value; mine(); go('settings'); toast(acct && acct.push ? 'Lessons and your reminder are now at ' + clock(S.time) : had && had !== S.time ? 'Lessons now open at ' + clock(S.time) + '. Change your alarm too.' : 'Lessons now open at ' + clock(S.time)); });
+    on('#wipe', () => { if (confirm(acct ? 'Delete everything on this phone and sign out? Your online copy stays, so you can sign in again.' : 'Delete your lessons, scores and points from this phone? This cannot be undone.')) { const k = acct && acct.key; remindOff().catch(() => { }).then(() => k && api('out', { key: k }).catch(() => { })); forget(); S = fresh(); disk.set('', null); go('welcome'); } });
   },
   install() {
     const st = isIOS ? ['Tap the <strong>Share</strong> button in Safari.', 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Open MusicMentor from the new icon.'] : ['Open your browser menu.', 'Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.', 'Open MusicMentor from the new icon.'];
-    show(`${back('settings')}<h1 style="font-size:36px">Put it on your Home Screen.</h1><div style="margin:16px 0">${st.map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>${isIOS && S.log.length ? `<div class="box pink"><p>You already have progress here in Safari. The new icon starts empty, so copy your code first and restore it there.</p></div><button class="btn" data-go="backup" style="margin-top:14px">Get my code ${ARROW}</button>` : ''}`, { bare: true });
+    show(`${back('settings')}<h1 style="font-size:36px">Put it on your Home Screen.</h1><div style="margin:16px 0">${st.map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>${isIOS && begun() ? (acct ? `<div class="box pink"><p>The new icon starts empty. Open it, tap <b>I already have an account</b> and sign in with ${esc(acct.m)}. Your progress will come back.</p></div>` : `<div class="box pink"><p>You already have progress here in Safari and the new icon starts empty. Save your progress online first, then sign in from the new icon.</p></div><button class="btn" data-go="account" style="margin-top:14px">Save it online ${ARROW}</button>`) : ''}`, { bare: true });
   },
   backup() {
     const c = makeCode();
     show(`${back('settings')}<h1 style="font-size:36px">Keep your progress.</h1><p class="mute" style="margin:12px 0 16px">This code holds your lessons, scores, points and range. Send it to yourself on WhatsApp. Paste it into MusicMentor on a new phone and you carry on from where you stopped.</p><label for="cd">Your progress code</label><textarea id="cd" readonly>${c}</textarea><button class="btn" id="cp" style="margin-top:14px">Copy my code ${ARROW}</button><button class="link" data-go="restore">Paste a code instead</button><p class="sm mute" style="text-align:center">Your recordings are not in it. Make a new code each time you want to save.</p>`, { bare: true });
     on('#cp', async () => { const t = $('#cd'); try { await navigator.clipboard.writeText(c); } catch (e) { t.focus(); t.setSelectionRange(0, c.length); if (!document.execCommand('copy')) return toast('Press and hold the code, then tap Copy'); } toast('Copied. Now send it to yourself.'); });
   },
+  account(next) {
+    const p = disk.get('.pend'), after = to => { disk.set('.pend', null); if (to) go(to); else go(S.name ? 'account' : 'setup'); };
+    if (acct) {
+      const at = acct.at ? new Date(acct.at) : null, when = !at ? 'Saving now…' : 'Last saved ' + (day(at) === day() ? 'today' : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })) + ' at ' + clock(String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0'));
+      show(`${back('settings')}<h1 style="font-size:36px">Your progress is saved online.</h1><p class="mute" style="margin:12px 0 18px">Lose this phone or change it, and nothing is gone. Open MusicMentor on the new one and sign in with the same email.</p><div class="box card"><b style="word-break:break-word">${esc(acct.m)}</b><p class="sm mute" style="margin-top:2px">${when}</p></div><button class="btn" id="now" style="margin-top:14px">Save now ${ARROW}</button><button class="link" id="so">Sign out on this phone</button><button class="link" id="er" style="color:var(--rust)">Delete my online account</button>`, { bare: true });
+      on('#now', async () => { $('#now').disabled = true; const t = acct.at; await sync(); toast(acct && acct.at !== t ? 'Saved.' : saying()); if (screen === 'account') go('account'); });
+      on('#so', async () => { if (!confirm('Sign out? Your progress stays on this phone, but it stops saving online.')) return; const k = acct.key; try { await remindOff(); await api('out', { key: k }); } catch (e) { } forget(); go('settings'); toast('Signed out.'); });
+      on('#er', async () => { if (!confirm('Delete your email, name and progress from our online copy? What is on this phone stays.')) return; const k = acct.key; clearTimeout(syncT); try { await api('erase', { key: k }); await remindOff().catch(() => { }); forget(); go('settings'); toast('Your online account is deleted.'); } catch (e) { toast(saying(e)); } });
+      return;
+    }
+    const step1 = m => {
+      show(`${back(S.name ? (next || 'settings') : 'welcome')}<h1 style="font-size:36px">${S.name ? 'Never lose your progress.' : 'Welcome back.'}</h1><p class="mute" style="margin:12px 0 20px">${S.name ? 'Type your email and we will save your lessons, scores and points online. There is no password. We send you a 6-digit code.' : 'Type the email you used before. We will send you a 6-digit code.'}</p><label for="em">Your email</label><input id="em" type="text" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" value="${esc(m || '')}"><button class="btn" id="sd" style="margin-top:16px">Send my code ${ARROW}</button>${S.name ? '<p class="sm mute" style="text-align:center;margin-top:12px">We keep your email, first name and progress, only to run MusicMentor. Your recordings stay on this phone. You can delete your account at any time.</p>' : '<button class="link" data-go="restore">I have a progress code instead</button>'}`, { bare: true });
+      on('#sd', async () => { const b = $('#sd'), v = $('#em').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S{2,}$/.test(v)) return toast(SAY.email); b.disabled = true; b.textContent = 'Sending…'; try { await api('code', { email: v }); disk.set('.pend', { m: v, t: Date.now(), next }); if (screen === 'account') step2(v); } catch (e) { toast(saying(e)); if (screen === 'account') step1(v); } });
+    };
+    const step2 = m => {
+      show(`${back(S.name ? (next || 'settings') : 'welcome')}<h1 style="font-size:36px">Check your email.</h1><p class="mute" style="margin:12px 0 20px">We sent a 6-digit code to <b style="word-break:break-word">${esc(m)}</b>. If you don't see it in 2 minutes, look in Spam.</p><label for="cc">Your code</label><input id="cc" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" style="font:400 34px var(--hand);letter-spacing:.2em"><button class="btn" id="vf" style="margin-top:16px">Sign in ${ARROW}</button><button class="link" id="ag">Change the email or get a new code</button>`, { bare: true });
+      on('#ag', () => { disk.set('.pend', null); step1(m); });
+      const go2 = async () => {
+        const b = $('#vf'), c = $('#cc').value.replace(/\D/g, ''); if (c.length !== 6) return toast('The code has 6 digits.'); if (b.disabled) return; b.disabled = true; b.textContent = 'Checking…';
+        try {
+          const j = await api('verify', { email: m, code: c, tz: TZ }), n = State.clean(j.state, ANY);
+          if (n.name && begun() && n.name.toLowerCase() !== S.name.toLowerCase() && !confirm(`This account belongs to ${n.name}. Join ${S.name}'s progress on this phone to it?`)) { api('out', { key: j.key }).catch(() => { }); return after('settings'); }
+          acct = { m, key: j.key, at: 0 }; keepAcct(); S = { ...(begun() || !n.name ? State.merge(S, n, ANY) : n), alarm: S.alarm }; store(); note(); sync(); const nm = S.name; after(next); if (nm) toast('Signed in, ' + nm + '.');
+        } catch (e) { toast(saying(e)); if (e.why === 'old') { disk.set('.pend', null); return step1(m); } if ($('#vf')) { $('#vf').disabled = false; $('#vf').innerHTML = 'Sign in ' + ARROW; } }
+      };
+      on('#vf', go2); $('#cc').addEventListener('input', () => { if ($('#cc').value.replace(/\D/g, '').length === 6) go2(); });
+    };
+    if (p && Date.now() - p.t < 9e5) { next = next || p.next; step2(p.m); } else step1();
+  },
   restore() {
     show(`${back(S.name ? 'settings' : 'welcome')}<h1 style="font-size:36px">Bring your progress back.</h1><p class="mute" style="margin:12px 0 16px">Paste the code you saved. It starts with MM1.</p><label for="cd">Progress code</label><textarea id="cd" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button class="btn" id="rs" style="margin-top:14px">Restore ${ARROW}</button>`, { bare: true });
-    on('#rs', () => { const n = readCode($('#cd').value); if (!n) return toast('That code is not complete. Copy all of it and try again.'); if (S.log.length && !confirm('Replace the progress on this phone with the one in the code?')) return; S = n; save(); go('today'); toast('Welcome back, ' + n.name + '.'); });
+    on('#rs', () => { const n = readCode($('#cd').value); if (!n) return toast('That code is not complete. Copy all of it and try again.'); if (!takeIn(n)) return; go('today'); toast('Welcome back, ' + S.name + '.'); });
   },
   remind() {
-    const [h, m] = S.time.split(':').map(Number);
-    const setup = !S.range; show(`<div class="hero" style="background:var(--deep);color:var(--cream)">${setup ? '' : `<div style="padding:12px 22px 0;height:44px">${back('settings')}</div>`}<div style="padding:${setup ? 18 : 4}px 26px 0;height:min(42vh,370px);display:flex;flex-direction:column"><p class="hand" style="font-size:23px;line-height:1.05;transform:rotate(-4deg);transform-origin:left">Same time.<br>Every day.</p><p style="font:18px var(--serif);margin-top:10px;line-height:1.2">Your lesson opens at</p><p class="big" style="font-size:${(h % 12 || 12) > 9 ? 56 : 72}px;margin-top:8px">${(h % 12 || 12) + ':' + String(m).padStart(2, '0')}<span style="font-size:26px;letter-spacing:0"> ${h < 12 ? 'am' : 'pm'}</span></p></div><img src="art/night.webp" alt="" style="position:absolute;left:0;right:0;bottom:0;width:100%;max-height:none"></div>
-    <h2 style="font-size:30px;margin-top:20px">Set an alarm to sing.</h2><div style="margin:8px 0 14px">${[isIOS ? 'Open the <strong>Clock</strong> app and tap <strong>Alarms</strong>.' : 'Open the clock app on your phone.', `Tap <strong>+</strong> and set it for <strong>${clock(S.time)}</strong>.`, isIOS ? 'Tap <strong>Repeat</strong> and choose every day.' : 'Set it to repeat every day.', 'Name it <strong>Sing a little</strong> and save.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>
-    <button class="btn" id="al">I have set it ${ARROW}</button>${S.range ? '' : '<button class="link" data-go="range">Do this later. It is in Settings.</button>'}<a class="link" href="${calendarLink()}" target="_blank" rel="noopener">Or add it to Google Calendar</a>`, { bare: true });
-    on('#al', () => { S.alarm = S.time; save(); toast('Reminder noted for ' + clock(S.time)); go(S.range ? 'settings' : 'range'); });
+    const setup = !S.range, isOn = acct && acct.push, need = isIOS && !installed(), able = canPush();
+    const body = isOn ? `<h2 style="font-size:30px;margin-top:20px">Your reminder is on.</h2><p class="mute" style="margin:8px 0 18px">We will remind you at ${clock(S.time)} every day, unless you have already sung that day.</p><button class="btn" id="ts">Send me a test ${ARROW}</button><button class="link" id="off">Turn it off</button>`
+      : need ? `<h2 style="font-size:30px;margin-top:20px">Let us remind you to sing.</h2><p class="mute" style="margin:8px 0 18px">On iPhone, reminders only come from the Home Screen icon. Put MusicMentor there first, open it, then turn the reminder on.</p><button class="btn" data-go="install">Show me how ${ARROW}</button>`
+      : able ? `<h2 style="font-size:30px;margin-top:20px">Let us remind you to sing.</h2><p class="mute" style="margin:8px 0 18px">One message a day at ${clock(S.time)}. If you have already sung that day, we leave you alone.</p><button class="btn" id="on">Turn on my reminder ${ARROW}</button>`
+      : `<h2 style="font-size:30px;margin-top:20px">Use your phone's alarm.</h2><p class="mute" style="margin:8px 0 18px">This phone can't receive reminders from MusicMentor, but its own alarm will do the job.</p>`;
+    show(`${nightTop(setup, 'settings')}${body}${isOn ? '' : `<button class="${able || need ? 'link' : 'btn'}" data-go="alarm">${able || need ? 'Use my phone alarm instead' : 'Show me how ' + ARROW}</button>`}${setup ? '<button class="link" data-go="range">Do this later. It is in Settings.</button>' : ''}`, { bare: true });
+    on('#on', async () => {
+      if (!acct) return go('account/remind'); const b = $('#on'); b.disabled = true;
+      try { await remindOn(); toast('Your reminder is on.'); if (screen === 'remind') go(setup ? 'range' : 'remind'); } catch (e) { toast(saying(e)); if (screen === 'remind') go('remind'); }
+    });
+    on('#ts', async () => { const b = $('#ts'); b.disabled = true; try { await api('test', { key: acct.key, address: acct.push }); toast('Sent. It should show in a few seconds.'); } catch (e) { toast(saying(e)); } if ($('#ts')) $('#ts').disabled = false; });
+    on('#off', async () => { $('#off').disabled = true; try { await remindOff(); toast('Your reminder is off.'); } catch (e) { toast(saying(e)); } if (screen === 'remind') go('remind'); });
+  },
+  alarm() {
+    const setup = !S.range;
+    show(`${nightTop(false, 'remind')}<h2 style="font-size:30px;margin-top:20px">Set an alarm to sing.</h2><div style="margin:8px 0 14px">${[isIOS ? 'Open the <strong>Clock</strong> app and tap <strong>Alarms</strong>.' : 'Open the clock app on your phone.', `Tap <strong>+</strong> and set it for <strong>${clock(S.time)}</strong>.`, isIOS ? 'Tap <strong>Repeat</strong> and choose every day.' : 'Set it to repeat every day.', 'Name it <strong>Sing a little</strong> and save.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>
+    <button class="btn" id="al">I have set it ${ARROW}</button><a class="link" href="${calendarLink()}" target="_blank" rel="noopener">Or add it to Google Calendar</a>`, { bare: true });
+    on('#al', () => { S.alarm = S.time; save(); toast('Alarm noted for ' + clock(S.time)); go(setup ? 'range' : 'settings'); });
   },
   today() {
-    const i = cur(), a = active(), m = monday(), st = streak(), t = day(), fin = i >= LESSONS.length, open = !fin && isOpen(i), hr = now().getHours();
+    const i = cur(), a = active(), m = monday(), { streak: st, first } = stats(), t = day(), fin = i >= LESSONS.length, open = !fin && isOpen(i), hr = now().getHours();
     const line = !a.size ? 'Welcome. Start here.' : a.has(t) ? 'You showed up today!' : st > 1 ? `${st} days in a row!` : st ? 'Come back for day 2.' : 'No wahala, carry on.';
     const text = fin ? 'You have passed every lesson so far. New ones are on the way, so keep practising.' : open ? (i ? `You passed lesson ${i}. Lesson ${i + 1} is waiting for you.` : 'Your first lesson takes about 2 minutes. Then a quick test.') : `You passed lesson ${i}. Practise a little while you wait for the next one.`;
-    const wk = [...'MTWTFSS'].map((c, k) => { const d = day(plus(m, k)), s = a.has(d) ? [DONE, 'done'] : d === t ? [TODAY, 'today'] : d < t && a.size && d >= S.log[0].d ? [MISS, 'missed'] : [LATER, '']; return `<div aria-label="${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][k]} ${s[1]}">${c}${s[0]}</div>`; }).join('');
+    const wk = [...'MTWTFSS'].map((c, k) => { const d = day(plus(m, k)), s = a.has(d) ? [DONE, 'done'] : d === t ? [TODAY, 'today'] : d < t && a.size && d >= first ? [MISS, 'missed'] : [LATER, '']; return `<div aria-label="${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][k]} ${s[1]}">${c}${s[0]}</div>`; }).join('');
     const nx = nextEx();
     show(`<div class="stack"><div class="row between" style="align-items:flex-start"><div class="grow"><h1>${hr < 12 ? 'Morning' : hr < 16 ? 'Afternoon' : 'Evening'},<br>${esc(S.name)}.</h1><p class="say">${line}</p></div><button data-go="settings" aria-label="Settings" style="text-align:center"><img src="art/av_${S.face}.webp" alt="" width="84" height="84"><span class="hand" style="font-size:18px;white-space:nowrap">${st}-day streak</span></button></div>
     <p class="mute" style="font-size:15px">${text}</p>
@@ -193,8 +290,8 @@ const Screens = {
     };
     const done = () => {
       const ok = right >= 2, was = passed(i);
-      if (ok) { const o = S.lessons[i] || {}; S.lessons[i] = { passed: o.passed || Date.now(), score: Math.max(o.score || 0, right) }; save(); if (!was) { earn(10, 'lesson'); earn(10, 'test'); } }
-      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + (i + 1 < LESSONS.length ? `Lesson ${i + 2} opens tomorrow at ${clock(S.time)}.` : 'That was the last lesson for now.')) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button><button class="link" data-go="today">Back to Today</button>` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
+      if (ok) { const o = S.lessons[i] || {}; S.lessons[i] = { passed: o.passed || Date.now(), score: Math.max(o.score || 0, right) }; save(); if (!was) { earn(20); } }
+      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + (i + 1 < LESSONS.length ? `Lesson ${i + 2} opens tomorrow at ${clock(S.time)}.` : 'That was the last lesson for now.')) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button>${acct ? '' : '<button class="link" data-go="account" style="color:var(--teal)">Save this online so you never lose it</button>'}<button class="link" data-go="today">Back to Today</button>` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
     };
     ask();
   },
@@ -206,7 +303,7 @@ const Screens = {
       on('#st', async () => { try { await Voice.open(); } catch (e) { return noMic(e); } leave = stop; listen(); });
       on('#skip', skip);
     };
-    const skip = () => { show(`${back('range')}<h1 style="font-size:34px">Which one sounds like you?</h1><p class="mute" style="margin:10px 0 20px">This picks a starting key. You can measure it properly later.</p><button class="opt" data-r="0">I sing with the higher voices (soprano, alto)</button><button class="opt" data-r="1" style="margin-top:10px">I sing with the lower voices (tenor, bass)</button>`, { bare: true }); view.querySelectorAll('[data-r]').forEach(b => on(b, () => { S.range = +b.dataset.r ? { lo: 45, hi: 62, est: 1 } : { lo: 57, hi: 74, est: 1 }; save(); go('practise'); })); };
+    const skip = () => { show(`${back('range')}<h1 style="font-size:34px">Which one sounds like you?</h1><p class="mute" style="margin:10px 0 20px">This picks a starting key. You can measure it properly later.</p><button class="opt" data-r="0">I sing with the higher voices (soprano, alto)</button><button class="opt" data-r="1" style="margin-top:10px">I sing with the lower voices (tenor, bass)</button>`, { bare: true }); view.querySelectorAll('[data-r]').forEach(b => on(b, () => { S.range = +b.dataset.r ? { lo: 45, hi: 62, est: 1 } : { lo: 57, hi: 74, est: 1 }; mine(); go('practise'); })); };
     const listen = () => {
       hold = [];
       show(`<div style="text-align:center;padding-top:5vh"><p class="hand" style="font-size:22px;color:var(--rust)">Step ${step + 1} of 2</p><h1 style="font-size:34px;margin:6px 0 26px">${step ? 'Now your highest comfortable note' : 'Your lowest comfortable note'}</h1><p class="big" id="nn" style="font-size:104px;min-height:110px">…</p><p id="hs" class="mute" style="min-height:48px;margin:6px 0 14px">Sing "ah" and ${step ? 'climb' : 'slide down'}, then hold.</p><div class="box card" style="text-align:center"><p class="sm mute">${step ? 'Highest' : 'Lowest'} note you held</p><p class="hand" id="bn" style="font-size:40px;line-height:1.1">none yet</p></div><button class="btn" id="use" disabled style="margin-top:20px">Use this note ${ARROW}</button><button class="link" id="re">Clear and try again</button></div>`, { bare: true });
@@ -222,7 +319,7 @@ const Screens = {
       };
       raf = requestAnimationFrame(tick);
     };
-    const finish = () => { S.range = { lo, hi, d: day() }; save(); const n = hi - lo; show(`<div style="text-align:center;padding-top:7vh"><img src="art/chioma_sing.webp" alt="" style="width:210px;margin:0 auto"><p class="hand" style="font-size:24px;color:var(--rust);margin-top:14px">Your comfortable range</p><p class="big" style="font-size:52px;margin:6px 0">${Voice.noteName(lo)} to ${Voice.noteName(hi)}</p><p class="mute" style="margin:8px auto 26px;max-width:300px">${n >= 12 ? `That is ${Math.floor(n / 12)} octave${n >= 24 ? 's' : ''}${n % 12 ? ` and ${n % 12} semitone${n % 12 > 1 ? 's' : ''}` : ''}.` : `That is ${n} semitones. It will grow as you practise.`} Your exercises will stay inside it.</p><button class="btn" data-go="sing/hold">Sing your first exercise ${ARROW}</button><button class="link" id="again">Measure again</button></div>`, { bare: true }); on('#again', () => go('range')); };
+    const finish = () => { S.range = { lo, hi }; mine(); const n = hi - lo; show(`<div style="text-align:center;padding-top:7vh"><img src="art/chioma_sing.webp" alt="" style="width:210px;margin:0 auto"><p class="hand" style="font-size:24px;color:var(--rust);margin-top:14px">Your comfortable range</p><p class="big" style="font-size:52px;margin:6px 0">${Voice.noteName(lo)} to ${Voice.noteName(hi)}</p><p class="mute" style="margin:8px auto 26px;max-width:300px">${n >= 12 ? `That is ${Math.floor(n / 12)} octave${n >= 24 ? 's' : ''}${n % 12 ? ` and ${n % 12} semitone${n % 12 > 1 ? 's' : ''}` : ''}.` : `That is ${n} semitones. It will grow as you practise.`} Your exercises will stay inside it.</p><button class="btn" data-go="sing/hold">Sing your first exercise ${ARROW}</button><button class="link" id="again">Measure again</button></div>`, { bare: true }); on('#again', () => go('range')); };
     intro();
   },
   practise() {
@@ -286,8 +383,8 @@ function result(id, r, blob) {
   screen = 'result'; const again = id === 'free' ? 'free' : 'sing/' + id;
   if (!r.ok) { show(`${back('practise')}<h1 style="font-size:34px;margin-top:10px">We could not hear enough singing.</h1><div class="stack" style="margin:16px 0 24px;gap:10px"><p class="li">Move away from noise, fans and generators.</p><p class="li">Hold the phone about a hand's length from your mouth.</p><p class="li">Sing on "ah" all the way through.</p></div><button class="btn" data-go="${again}">Try again ${ARROW}</button>`, { bare: true }); return; }
   const prev = S.best[id], better = prev !== undefined && r.score > prev, n = S.takes.filter(t => t.d === day()).length; let pts = 0;
-  if (n < 5) { earn(5, 'take'); pts += 5; } if (better) { earn(15, 'best'); pts += 15; }
-  S.best[id] = Math.max(prev || 0, r.score); S.takes.push({ d: day(), x: id, s: r.score }); if (S.takes.length > 300) S.takes.shift(); save();
+  if (n < 5) { earn(5); pts += 5; } if (better) { earn(15); pts += 15; }
+  S.best[id] = Math.max(prev || 0, r.score); S.takes.push({ t: Date.now(), d: day(), x: id, s: r.score }); if (S.takes.length > 300) S.takes.shift(); save();
   const lab = v => v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 55 ? 'Fair' : v >= 30 ? 'Weak' : 'Poor', col = v => v >= 75 ? 'mint' : v >= 55 ? 'sun' : 'pink', p = r.parts;
   const head = r.score >= 90 ? ['That was clean.', 'Now do it again.'] : r.score >= 75 ? ['Good take.', 'Fix one thing.'] : r.score >= 55 ? ['Some of it is working.', 'Not all of it.'] : r.score >= 30 ? ['Not there yet.', 'Be patient with it.'] : ['This was out of tune.', 'Slow down and listen first.'];
   const bars = r.notes.length > 1 ? `<div class="box card" style="padding:14px 16px"><h3>Note by note</h3><p class="sm mute" style="margin:2px 0 8px">Middle is in tune. Left is flat, right is sharp.</p>${r.notes.map(n => `<div class="nb"><b>${Voice.solfa(n.s)}</b><span class="tr">${n.c === null ? '' : `<i class="l${n.level}" style="left:${50 + Math.max(-46, Math.min(46, n.c / 150 * 46))}%"></i>`}</span><span class="sm">${n.say}</span></div>`).join('')}</div>` : '';
@@ -325,18 +422,20 @@ function trail(cv) {
 }
 
 /* ---- start ---- */
-document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range'].includes(screen)) go('practise'); else if (!document.hidden && ['today', 'learn'].includes(screen)) go(screen); });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range'].includes(screen)) go('practise'); else if (!document.hidden) { if (['today', 'learn'].includes(screen)) go(screen); if (acct) sync(); } else if (dirty) sync(); });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');
 if (navigator.storage && navigator.storage.persist && S.name) navigator.storage.persist();
 /* arriving from the old address with progress in the link */
 const inbound = (() => { const m = location.hash.match(/^#move=(.+)$/); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } })();
 let arrived = false;
 if (inbound) {
-  let seen = ''; try { seen = localStorage.getItem(KEY + '.from') || ''; } catch (e) { }
-  const n = seen === mark(inbound) ? null : readCode(inbound);
-  if (n && (!S.log.length || confirm('Replace the progress on this phone with the one you are bringing?'))) { S = n; save(); arrived = true; try { localStorage.setItem(KEY + '.from', mark(inbound)); } catch (e) { } }
+  const seen = disk.get('.from');
+  const n = String(seen) === mark(inbound) ? null : readCode(inbound);
+  if (n && takeIn(n)) { arrived = true; disk.set('.from', mark(inbound)); }
   /* on an iPhone the link keeps the code, so the new Home Screen icon opens with the progress inside it */
   if (!isIOS || installed()) history.replaceState(null, '', location.pathname);
 }
-go(arrived ? 'arrived' : S.name ? 'today' : 'welcome');
+const pend = disk.get('.pend');   /* the app may restart while the singer is reading the code in their mail */
+go(arrived ? 'arrived' : !acct && pend && Date.now() - pend.t < 9e5 ? 'account' : S.name ? 'today' : 'welcome');
 if (!arrived) checkMoved();
+note(); if (acct) { sync(); checkPush(); }

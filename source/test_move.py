@@ -11,7 +11,7 @@ try:
     b=p.chromium.launch();c=b.new_context(viewport={'width':414,'height':896},user_agent=UA);pg=c.new_page();pg.on('pageerror',lambda e:errs.append(str(e)))
     shot=lambda q:(q.wait_for_timeout(450),q.screenshot(path='/home/claude/shots/m.png'),ims.append(Image.open('/home/claude/shots/m.png').convert('RGB').copy()))
     pg.goto('http://localhost:8131/')
-    pg.evaluate("S.name='Chidinma Ọlá';S.face='esther';S.range={lo:50,hi:71};LESSONS.slice(0,4).forEach((_,i)=>S.lessons[i]={passed:Date.now()-9e8,score:3});for(let k=0;k<60;k++)S.takes.push({d:day(plus(now(),-k%9)),x:'scale',s:60+k%30});for(let k=8;k>=0;k--)S.log.push({d:day(plus(now(),-k)),p:25,why:'x'});S.best={scale:89,hold:74};save();go('today')")
+    pg.evaluate("S.name='Chidinma Ọlá';S.face='esther';S.range={lo:50,hi:71};LESSONS.slice(0,4).forEach((_,i)=>S.lessons[i]={passed:Date.now()-9e8,score:3});for(let k=0;k<60;k++)S.takes.push({t:+plus(now(),-k%9)+k,d:day(plus(now(),-k%9)),x:'scale',s:60+k%30});for(let k=8;k>=0;k--)(S.pts[DEV]=S.pts[DEV]||{})[day(plus(now(),-k))]=25;S.best={scale:89,hold:74};save();go('today')")
     before=pg.evaluate(Q);shot(pg)
     pg.evaluate("newHome='http://localhost:8132/';go('moved')");shot(pg);href=pg.get_attribute('#mv','href');print('link length',len(href))
     q=c.new_page();q.on('pageerror',lambda e:errs.append(str(e)));q.goto(href);shot(q)

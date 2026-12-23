@@ -29,8 +29,8 @@ const State = (() => {
   function tidy(takes) { const seen = {}; return takes.filter(t => { const k = t.t + t.x; if (seen[k]) return false; return seen[k] = true; }).sort((a, b) => a.t - b.t).slice(-300); }
 
   /* joins two copies: nothing earned is ever dropped; name, face, time and range come from the newer copy */
-  function merge(a, b) {
-    const n = clean(a), m = clean(b), s = (m.upd > n.upd && m.name) || !n.name ? m : n, o = s === m ? n : m;
+  function merge(a, b, nowMs) {
+    const n = clean(a, nowMs), m = clean(b, nowMs), s = (m.upd > n.upd && m.name) || !n.name ? m : n, o = s === m ? n : m;
     const r = { ...fresh(), name: s.name, face: s.face, time: s.time, upd: Math.max(n.upd, m.upd), range: s.range || o.range };
     for (const q of [n, m]) {
       for (const i of Object.keys(q.lessons)) { const x = r.lessons[i], y = q.lessons[i]; r.lessons[i] = x ? { passed: Math.min(x.passed, y.passed), score: Math.max(x.score, y.score) } : { ...y }; }
