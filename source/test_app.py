@@ -22,9 +22,8 @@ try:
             pg.wait_for_timeout(450); f = OUT / f'{len(shots) + 1:02d}_{k}.png'; pg.screenshot(path=str(f)); shots.append(f)
             print(len(shots), k, 'wide' if pg.evaluate("view.scrollWidth>view.clientWidth") else 'ok')
         go = lambda to: pg.evaluate("t=>go(t)", to)
-        sh('welcome'); pg.click("text=Let's sing"); pg.fill('#nm', 'Chioma'); pg.click('[data-f=amaka]'); sh('setup'); pg.click('#ok'); sh('remind')
-        pg.click('text=Do this later'); sh('range'); pg.click('#skip'); pg.click('[data-r="1"]'); sh('practise')
-        pg.click('nav [data-go=today]'); sh('today'); pg.click('text=Start lesson'); sh('lesson'); pg.click('text=Take the test')
+        sh('welcome'); pg.click("text=Let's sing"); pg.fill('#nm', 'Chioma'); pg.click('[data-f=amaka]'); sh('setup'); pg.click('#ok'); sh('range'); pg.click('#skip'); pg.click('[data-r="1"]'); sh('practise')
+        go('today'); sh('today'); go('lesson/0'); sh('lesson'); pg.click('text=Take the test')
         for q in range(3):
             if q == 0: sh('test')
             right = pg.evaluate("Object.fromEntries(LESSONS[0].test.map(t=>[t.q,t.a[0]]))[document.querySelector('h1').textContent]")

@@ -9,8 +9,8 @@
 'use strict';
 const LEVELS = [null,
   { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 53, 3, 4, 54, 5, 6, 7, 55, 8, 9, 10, 11, 12, 13, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
-  { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 102, 103, 104, 105, 106, 107, 108], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
-  { name: 'Advanced', limit: 'less than a third of a semitone', path: [201, 202, 203, 204, 205, 206, 207, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
+  { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 102, 103, 113, 104, 109, 105, 106, 114, 107, 110, 108, 111, 112], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
+  { name: 'Advanced', limit: 'less than a third of a semitone', path: [201, 202, 203, 209, 204, 205, 211, 206, 210, 207, 212, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
 const MORE = {
   51: { title: 'Breathing for singing', mins: 3, body: [
     ['Put one hand on your belly and one on your chest, then breathe in. Which hand moved first? If your chest and shoulders went up, that is clavicular breathing. It is shallow, and it makes your neck tight.'],
@@ -91,7 +91,7 @@ const MORE = {
       { q: 'How many semitones are in a major 3rd?', a: ['4', '3', '5'], why: 'Doh to me is 2 tones, which is 4 semitones.' },
       { q: 'Which of these is a minor 3rd?', a: ['Ray to fah', 'Doh to me', 'Fah to lah'], why: 'Ray to fah is 3 semitones. The other 2 are 4 each.' },
       { q: 'Listen. Is this 3rd major or minor?', play: [62, 65], a: ['Minor', 'Major', 'It is not a 3rd'], why: 'It was ray to fah, 3 semitones.' }] },
-  103: { title: '4ths and 5ths', mins: 3, body: [
+  103: { title: '4ths and 5ths', mins: 5, video: 'L19', body: [
     ['A perfect 4th is 5 semitones. Doh to fah is one.', [60, 65], 'Hear a 4th'],
     ['A perfect 5th is 7 semitones. Doh to soh is one.', [60, 67], 'Hear a 5th'],
     ['Now the useful part. From soh up to the high doh is also a 4th, so a 4th and a 5th together make an octave.', [60, 67, 72], 'Hear a 5th, then a 4th'],
@@ -102,7 +102,7 @@ const MORE = {
       { q: 'What interval is soh up to the high doh?', a: ['A 4th', 'A 5th', 'An octave'], why: 'Soh, lah, te, doh. That is 4 names.' },
       { q: 'How many semitones are in a perfect 5th?', a: ['7', '5', '8'], why: 'Doh to soh is 7 semitones.' },
       { q: 'Listen. Is this a 4th or a 5th?', play: [60, 65], a: ['A 4th', 'A 5th', 'An octave'], why: 'It was doh to fah, 5 semitones.' }] },
-  104: { title: '6ths and octaves', mins: 3, body: [
+  104: { title: '6ths and octaves', mins: 5, video: 'L21', body: [
     ['An octave is 12 semitones, from one doh to the next. The 2 notes feel like the same note, one high and one low.', [60, 72], 'Hear an octave'],
     ['A major 6th is 9 semitones. Doh to lah is one.', [60, 69], 'Hear a major 6th'],
     ['A minor 6th is 8 semitones. Me up to the high doh is one.', [64, 72], 'Hear a minor 6th'],
@@ -124,7 +124,7 @@ const MORE = {
       { q: 'Which note is home in the natural minor scale?', a: ['Lah', 'Doh', 'Soh'], why: 'The minor scale starts and ends on lah.' },
       { q: 'What is the relative minor of C major?', a: ['A minor', 'C minor', 'G minor'], why: 'Lah in C major is A.' },
       { q: 'Listen. Is this major or minor?', play: [57, 59, 60, 62, 64], a: ['Minor', 'Major', 'Neither'], why: 'It climbed lah, te, doh, ray, me.' }] },
-  106: { title: 'What a chord is made of', mins: 3, body: [
+  106: { title: 'What a chord is made of', mins: 5, video: 'L22', body: [
     ['A chord is 3 or more notes sounding together. The simplest kind is a triad, which has 3 notes.'],
     ['Doh, me and soh make a major triad. First you will hear them one by one, then together.', [60, 64, 67, [60, 64, 67]], 'Hear a major triad'],
     ['Lah, doh and me make a minor triad.', [57, 60, 64, [57, 60, 64]], 'Hear a minor triad'],
@@ -157,6 +157,74 @@ const MORE = {
       { q: 'Where does a choir usually lose the key?', a: ['On falling lines', 'On the first note', 'On rests'], why: 'Steps going down are easy to make too big.' },
       { q: 'How can you check that you stayed in key?', a: ['Play the first doh again at the end', 'Ask who sang loudest', 'Sing it faster'], why: 'If the doh has moved, the key moved.' },
       { q: 'Listen to the first and last notes. Are they the same?', play: [60, 64, 62, 59], a: ['No, the last is lower', 'Yes, they are the same', 'No, the last is higher'], why: 'It started on C and ended a semitone below.' }] },
+  109: { title: 'Chest voice and head voice', mins: 4, body: [
+    ['Why does a tune feel easy, and then 1 note higher your voice suddenly cracks or goes thin? You have reached the place where 1 register hands over to another. If you know where it is, you can prepare for it.'],
+    ['Say "hey!" as if you are calling somebody across the road. Put your hand on your chest. The buzz you feel is why people call it chest voice. It is thick and strong, and it is the one you talk with.', [55, 57, 59], 'Hear low notes'],
+    ['Now say "woo" lightly, like an owl. That thinner, lighter sound is head voice. Men have it too.', [67, 69, 71], 'Hear higher notes'],
+    ['Between the 2 is a meeting point, often called the break. For many singers it sits around the E and F above middle C. If you drag the heavy sound up past it, you shout or you crack.'],
+    ['Mixing is what trained singers do there: they let the sound get lighter little by little before the break, so nobody hears the change.', [60, 62, 64, 65, 67], 'Hear a line through that area']],
+    points: ['Chest voice is thick and strong. Head voice is light and thin.', 'The break is where one hands over to the other.', 'Lighten the sound before the break, not after it.'],
+    sing: 'If a line climbs, start it a little lighter than you want to. You will need the space at the top.', home: 'Slide on "oo" from a low note to a high one, slowly. At which note does your voice want to jump?',
+    test: [
+      { q: 'Which register do most people talk in?', a: ['Chest voice', 'Head voice', 'Neither'], why: 'It is the thicker sound you use to talk or call somebody.' },
+      { q: 'You always crack on the same note. What is the best thing to try?', a: ['Lighten the sound before you get there', 'Push harder on that note', 'Never sing that note again'], why: 'Too much weight carried up is the usual reason for the crack.' },
+      { q: 'What does mixing do for a singer?', a: ['It hides the change between the registers', 'It makes every note louder', 'It lowers the key'], why: 'The sound changes little by little, so nobody hears the join.' }] },
+  110: { title: 'Vowels carry the tune', mins: 3, body: [
+    ['Try to hold a note on "t". You can\'t. You can only hold a vowel, so the shape of your vowels is the shape of your sound. When 2 good singers sound bad together, the vowels are often the problem.'],
+    ['Sing "ah, eh, ee, oh, oo" on 1 note. Does the sound get narrow and sharp on "ee"? Keep your mouth a little taller there.', [60, 60, 60, 60, 60], 'Hear the note'],
+    ['On a long word, stay on the first vowel and leave the ending late. In "night" you hold "ah" and touch the "eet" at the very end. If you hold the ending, it sounds like "neeeet".'],
+    ['On high notes a closed vowel gets tight. Open it slightly: "ee" leans towards "ih", and "oo" leans towards "uh". Teachers call this vowel modification. The people listening will still hear the right word.', [60, 64, 67], 'Hear a climb']],
+    points: ['You hold vowels, not consonants.', 'Stay on the first vowel and finish the word late.', 'Open a closed vowel slightly on high notes.'],
+    sing: 'Practise a hard line on its vowels alone. Then put the consonants back, quickly and clearly.', home: 'Take 1 line of a song and sing only the vowels. Which one closes your mouth?',
+    test: [
+      { q: 'You have to hold the word "night" for 4 beats. What do you hold?', a: ['The "ah" at the start', 'The "ee" near the end', 'The "t"'], why: 'Stay on the first vowel and touch the ending late.' },
+      { q: 'What is vowel modification?', a: ['Opening a vowel slightly so a high note is easier', 'Changing the words of a song', 'Singing with no vowels'], why: '"Ee" leans towards "ih", for example, and the word is still understood.' },
+      { q: 'Your choir is in tune but still sounds rough. What do you check first?', a: ['Whether everybody has the same vowel shape', 'Whether the song is loud enough', 'Whether everybody knows the bass'], why: 'Different mouth shapes make 1 note sound like 2.' }] },
+  111: { title: 'Phrasing: where to breathe', mins: 3, body: [
+    ['Imagine somebody saying "I love my... mother in-law." Where you stop changes what people hear. A phrase in a song is a musical sentence, and phrasing is deciding where it starts, where it leans and where it ends.'],
+    ['First, read the words aloud like normal speech. Breathe where you would pause to make sense. Never breathe in the middle of a word.'],
+    ['Then find the most important word in the line and let the line travel towards it. Listen to this one climb to its top and then relax.', [60, 62, 64, 67, 65, 64, 62, 60], 'Hear a phrase'],
+    ['If a line is too long for 1 breath, plan a quick breath after a word that can stand alone. A planned breath sounds like music. An emergency breath sounds like trouble.']],
+    points: ['A phrase is a musical sentence.', 'Breathe where the words make sense, never inside a word.', 'Plan the breath before you need it.'],
+    sing: 'Mark your breaths on the paper with a small tick, and keep to them every time.', home: 'Write out 1 verse and mark your breaths. Sing it 3 times. Did you breathe in the same places?',
+    test: [
+      { q: 'Where is the best place to breathe?', a: ['Where the words would pause in speech', 'In the middle of a long word', 'Only when you are empty'], why: 'The meaning of the line stays whole.' },
+      { q: 'What do you do with a line that is too long for you?', a: ['Plan a quick breath after a word that makes sense', 'Rush it so that it finishes early', 'Leave out the last word'], why: 'A planned breath is hardly noticed.' },
+      { q: 'Listen. Where does this phrase reach its top?', play: [60, 62, 64, 67, 65, 64], a: ['On the 4th note', 'On the 1st note', 'On the last note'], why: 'It climbed doh, ray, me, soh, then came down.' }] },
+  112: { title: 'Loud and soft: dynamics', mins: 3, body: [
+    ['If somebody shouted a whole conversation at you, would you still be listening after 5 minutes? A song sung at 1 volume tires people the same way. Changes in volume are called dynamics, and they are how you keep people with you.'],
+    ['The words on the page are Italian. Piano, written p, is soft. Forte, written f, is loud. Mezzo, written m, means medium, so mf is medium loud. Crescendo means get louder little by little, and diminuendo means get softer.'],
+    ['Soft singing is not lazy singing. When people go soft they often let the breath go too, and the note sinks flat. Keep the air moving and only make the sound smaller.', [67, 67], 'Hear the note'],
+    ['A crescendo has to start small. If you begin at 8 out of 10, where will you go?']],
+    points: ['p is soft, f is loud and m is medium.', 'Crescendo: louder little by little. Diminuendo: softer little by little.', 'Soft notes still need steady air, or they go flat.'],
+    sing: 'Decide where the loudest moment of the song is. Everything before it must be smaller.', home: 'Sing 1 verse soft and the chorus medium loud. Record it. Can you hear the difference without looking?',
+    test: [
+      { q: 'What does mf mean?', a: ['Medium loud', 'Very fast', 'Very soft'], why: 'Mezzo is medium and forte is loud.' },
+      { q: 'Why do soft notes often go flat?', a: ['The singer lets the breath drop', 'Soft notes are lower notes', 'The microphone changes them'], why: 'Keep the air moving and only make the sound smaller.' },
+      { q: 'What is a crescendo?', a: ['Getting louder little by little', 'Stopping suddenly', 'Singing higher'], why: 'It is about volume, not pitch.' }] },
+  113: { title: 'Feeling in threes', mins: 5, video: 'L20', body: [
+    ['Some slow worship songs sway. Count 1 to 6 on them and lean on 1 and 4. That count is called 6/8 time.'],
+    ['You count 6, but you feel only 2 big beats, with 3 small notes inside each one. So clap on 1 and 4, and leave the small notes alone.'],
+    ['A triplet is different. The song is still in 2s and 4s, but for that moment 3 equal notes sit in the time of 2. Clap a steady beat and say "pi-ne-apple" evenly on each clap.'],
+    ['The usual mistake is to squeeze the first 2 notes of a triplet and stretch the last one. All 3 must be the same length.']],
+    points: ['6/8 has 2 big beats in a bar, with 3 small notes in each.', 'Clap on 1 and 4, not on all 6.', 'A triplet is 3 equal notes in the time of 2.'],
+    sing: 'Let your body sway on 1 and 4. Your voice will follow.', home: 'Find a slow worship song that sways. Count 1 to 6 and clap on 1 and 4. Did your claps stay with the drummer?',
+    test: [
+      { q: 'How many big beats do you feel in a bar of 6/8?', a: ['2', '6', '4'], why: 'You count 6 small notes, but they sit in 2 groups of 3.' },
+      { q: 'You are counting 1 to 6 in 6/8. Where do you clap?', a: ['On 1 and 4', 'On 2 and 5', 'On 1, 3 and 5'], why: '1 and 4 start the 2 groups of 3.' },
+      { q: 'What is a triplet?', a: ['3 equal notes in the time of 2', '3 beats of silence', '3 people singing one note'], why: 'It is marked with a small 3, and each note is the same length.' }] },
+  114: { title: 'The 1, 4 and 5 chords', mins: 5, video: 'L23', body: [
+    ['Hundreds of songs use only 3 chords. The band calls them the 1, the 4 and the 5, because they are built on notes 1, 4 and 5 of the scale: doh, fah and soh.'],
+    ['The 1 chord is doh, me, soh. It is home.', [[60, 64, 67]], 'Hear the 1 chord'],
+    ['The 4 chord is fah, lah and the high doh. It has left home.', [[65, 69, 72]], 'Hear the 4 chord'],
+    ['The 5 chord is soh, te and the high ray. It wants to go back home.', [[67, 71, 74]], 'Hear the 5 chord'],
+    ['Now listen to all of them: 1, 4, 5, then 1 again.', [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], 'Hear 1, 4, 5, 1']],
+    points: ['The 1 chord is doh me soh.', 'The 4 chord is fah lah doh.', 'The 5 chord is soh te ray, and it pulls back to the 1.'],
+    sing: 'When the band moves to the 4 or the 5, hold or land on a note inside that chord.', home: 'Ask your keyboardist to play 1, 4, 5, 1 and sing doh, fah, soh, doh over it. Did each one fit?',
+    test: [
+      { q: 'Which notes are in the 4 chord?', a: ['Fah lah doh', 'Doh me soh', 'Soh te ray'], why: 'The 4 chord is built on fah, the 4th note of the scale.' },
+      { q: 'The band is on the 5 chord. Which note fits?', a: ['Te', 'Doh', 'Lah'], why: 'The 5 chord is soh, te and ray.' },
+      { q: 'Listen. Did the last chord feel like home?', play: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], a: ['Yes, it came back to the 1', 'No, it stopped on the 5', 'No, it stopped on the 4'], why: 'It went 1, 4, 5 and came back to the 1.' }] },
   201: { title: 'Sight-singing from sol-fa', mins: 4, body: [
     ['Sight-singing means you see the music and sing it, without anybody teaching you the tune first.'],
     ['Before you sing, do 3 things. Find doh. Sing doh, me, soh, me, doh in your head so the key is fixed. Then look through the line for jumps.', [60, 64, 67, 64, 60], 'Fix the key'],
@@ -243,6 +311,54 @@ const MORE = {
     test: [
       { q: 'Who should you test the highest note with?', a: ['Ordinary singers', 'Your best soprano', 'The keyboardist'], why: 'The key has to suit the people who will sing it.' },
       { q: 'How do you bring everybody in together?', a: ['Give doh, the speed and a clear breath', 'Shout "go"', 'Start and let them catch up'], why: 'They get the note, the speed and the moment to start.' },
-      { q: 'Your singers made 4 mistakes. What do you correct first?', a: ['One thing', 'All 4 at once', 'Nothing'], why: 'People fix one clear thing faster than 4 at once.' }] }
+      { q: 'Your singers made 4 mistakes. What do you correct first?', a: ['One thing', 'All 4 at once', 'Nothing'], why: 'People fix one clear thing faster than 4 at once.' }] },
+  209: { title: 'Singing through your break', mins: 4, body: [
+    ['You already know that chest voice hands over to head voice. The handover area has a name, the passaggio, which is Italian for passage. Most songs that singers fear have their best line sitting right on it.'],
+    ['First, find yours. Slide up slowly on "oo" and notice where the voice wants to flip or tighten. That note and the 2 or 3 around it are your work area.'],
+    ['Do lip trills or sing through a straw across that area, up and down. The half-closed mouth makes it easier for the voice to change without a bump.', [60, 62, 64, 65, 67, 65, 64, 62, 60], 'Hear a line across it'],
+    ['Then sing the same line on "nay" and on "goo". Keep the volume the same all through. If it jumps, go softer, not louder.'],
+    ['On the notes just before the change, make the vowel slightly narrower and the sound slightly lighter. A wide "ah" pulled up from below is what makes people shout.']],
+    points: ['The passaggio is the area where the registers change.', 'Practise across it softly, with a straw or a lip trill first.', 'Lighten and narrow slightly before the change.'],
+    sing: 'If the hard line sits exactly on your break, move the key by 1 semitone. It is often enough.', home: 'Sing 5 notes up and down through your break, 5 times, at a volume that would not wake a baby. Did the bump get smaller?',
+    test: [
+      { q: 'What is the passaggio?', a: ['The area where one register changes to another', 'The highest note you can sing', 'A fast run'], why: 'It is Italian for passage.' },
+      { q: 'Your voice bumps on the way up. What do you change first?', a: ['Sing it softer', 'Sing it louder', 'Hold your breath'], why: 'Less weight gives the voice room to change.' },
+      { q: 'Why start with a straw or a lip trill here?', a: ['The half-closed mouth makes the change easier', 'It makes the note lower', 'It trains your lips to sing words'], why: 'The folds meet with less force, so the voice can change without a bump.' }] },
+  210: { title: 'Blending with other voices', mins: 3, body: [
+    ['Put 4 strong soloists in 1 group and you may hear 4 strong soloists. Blend is what turns them into 1 sound, and it is a skill you use on purpose.'],
+    ['Match the vowel first. Watch the mouth of the person next to you and copy its height.'],
+    ['Then match the volume. If you can\'t hear the others, you are too loud. If you can\'t hear yourself at all, you are too soft.'],
+    ['Then the vibrato. A wide vibrato on an inner part makes the chord shake, so hold it straighter. Listen to how still this chord is.', [[60, 64, 67]], 'Hear a still chord'],
+    ['Last, start and stop together. A late "s" from 5 people sounds like a leaking tyre. Agree who ends the word.']],
+    points: ['Match the vowel, then the volume, then the vibrato.', 'If you can\'t hear the others, you are too loud.', 'Agree where every word ends.'],
+    sing: 'In a group your best note is the one nobody can pick out.', home: 'Sing 1 line with a friend and record it. Can you tell the 2 voices apart? What gives it away?',
+    test: [
+      { q: 'What do you match first when you blend?', a: ['The vowel', 'The clothes', 'The highest note'], why: 'Different vowel shapes make 1 note sound like several.' },
+      { q: 'You can\'t hear the singers beside you. What does it tell you?', a: ['You are too loud', 'They are off-key', 'The song is too slow'], why: 'Bring your sound down until you hear everybody.' },
+      { q: 'Listen. How many notes are in this chord?', play: [[60, 64, 67]], a: ['3', '2', '5'], why: 'It was doh, me and soh together.' }] },
+  211: { title: 'Ad-libs that fit', mins: 4, body: [
+    ['An ad-lib is a small line you make up over the song. A good one answers the melody. A bad one fights it. The difference is knowing which notes are safe and when to keep quiet.'],
+    ['Start with the notes of the chord. Over the home chord, doh, me and soh always sound settled.', [[60, 64, 67], 60, 64, 67, 72], 'Hear the chord, then its notes'],
+    ['Next, use the 5-note scale: doh, ray, me, soh, lah. It leaves out fah and te, the 2 notes that pull hardest, so you can move about in it with less danger.', [72, 69, 67, 64, 62, 60], 'Hear it come down'],
+    ['Then place it. Sing in the gaps, when the choir or the lead line is resting or holding a note. If the words are still going, wait.'],
+    ['Begin with 3 notes. Repeat the idea once, then change its ending. That sounds planned, even when it isn\'t.', [67, 69, 67, 67, 69, 72], 'Hear an idea and its answer']],
+    points: ['Chord notes are the safest place to start and to land.', 'Doh ray me soh lah gives you room to move.', 'Sing in the gaps, not over the words.'],
+    sing: 'If you are not sure, leave it out. Silence never spoiled a song.', home: 'Play a slow song and add only 3 ad-libs in all. Where did you put them, and why there?',
+    test: [
+      { q: 'Which notes sound settled over the home chord?', a: ['Doh, me and soh', 'Fah and te', 'Any note at all'], why: 'They are the notes of the chord itself.' },
+      { q: 'When is the best time for an ad-lib?', a: ['When the main line rests or holds a note', 'While the important words are being sung', 'All through the song'], why: 'It should answer the melody, not cover it.' },
+      { q: 'Listen. Which way does this ad-lib move?', play: [72, 69, 67, 64, 62, 60], a: ['Down', 'Up', 'It stays on 1 note'], why: 'It came down from high doh to doh.' }] },
+  212: { title: 'Singing in the studio', mins: 4, body: [
+    ['On stage people forgive a small mistake, because it is gone in a second. In the studio it stays there forever, and the microphone hears everything. So you prepare differently, and you also save money, because studio time is charged by the hour.'],
+    ['Before the day, know the song without the paper. Decide the key, the breaths and the ad-libs at home. Drink water from the day before.'],
+    ['Stand about a hand\'s length from the microphone, with the round screen in front of it. That screen is called a pop filter, and it softens the burst of air from "p" and "b".'],
+    ['Your headphones can pull you off the note. If the music is too loud in them you may push or go out of tune. Ask for less music and more of your own voice, or take 1 ear off.'],
+    ['Sing the whole song 2 or 3 times before you fix small lines. The feeling usually comes from a full take. Then repair only what needs it, and tell the engineer the exact word.']],
+    points: ['Decide the key, breaths and ad-libs before you pay for studio time.', 'Keep about a hand\'s length from the microphone.', 'Do full takes first, then repair.'],
+    sing: 'Turn your head slightly on a very loud note, or step back a little, so that it does not distort.', home: 'Record a song on your phone as if it were the studio: 3 full takes, then choose the best. What would you repair?',
+    test: [
+      { q: 'What does a pop filter do?', a: ['It softens the burst of air from "p" and "b"', 'It adds echo', 'It tunes your voice'], why: 'Without it those letters hit the microphone like a small explosion.' },
+      { q: 'You keep going out of tune in the booth. What do you check first?', a: ['How loud the music is in your headphones', 'The colour of the wall', 'How fast the engineer works'], why: 'If you can\'t hear yourself, you can\'t correct yourself.' },
+      { q: 'What should you record first?', a: ['Full takes of the song', 'Each word on its own', 'Only the ad-libs'], why: 'A full take carries the feeling. Repairs come after.' }] }
 };
 if (typeof module !== 'undefined') module.exports = { LEVELS, MORE };

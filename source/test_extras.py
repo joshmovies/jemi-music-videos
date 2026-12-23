@@ -19,7 +19,7 @@ try:
     def sh(pg,k):
         pg.wait_for_timeout(450); ok('fits '+k,not pg.evaluate("view.scrollWidth>view.clientWidth")); w=pg.viewport_size['width']; h=pg.evaluate("view.scrollHeight+90"); pg.set_viewport_size(dict(width=w,height=max(844,min(h,2600)))); pg.wait_for_timeout(150); pg.screenshot(path=str(OUT/f'ex_{k}.png')); pg.set_viewport_size(dict(width=w,height=844))
     # check-up from the first tap to the PDF
-    a=phone(w=360); a.wait_for_timeout(300); ok('offered on Today','What is holding your voice back?' in txt(a)); sh(a,'today'); go(a,'checkup'); sh(a,'ck_start'); a.click('#go1')
+    a=phone(w=360); a.wait_for_timeout(300); ok('offered on Today','Take the vocal check-up' in txt(a)); sh(a,'today'); go(a,'checkup'); sh(a,'ck_start'); a.click('#go1')
     for k in ('choir','some'): a.click(f'[data-a={k}]')
     ok('nothing picked, no Next',a.is_disabled('#nx')); a.click('[data-a=none]'); a.click('[data-a=key]'); a.click('[data-a=nerves]'); ok('None is unpicked',a.get_attribute('[data-a=none]','aria-pressed')=='false'); sh(a,'ck_q'); a.reload(); a.evaluate(FAKE); go(a,'checkup'); ok('carries on after closing','Question 3' in txt(a),txt(a))
     a.click('[data-a=key]'); a.click('[data-a=nerves]'); a.click('#nx'); [a.click(f'[data-a={k}]') for k in ('tired','never','much','no','higher')]
