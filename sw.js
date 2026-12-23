@@ -1,6 +1,6 @@
 /* Offline copy of the app. Bump V on every release. Videos always stream. */
-const V = 'mm-8';
-const FILES = ['./', 'app.css', 'app.js', 'state.js', 'coach.js', 'takes.js', 'voice.js', 'lessons.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'fonts/gochi.woff2', 'fonts/newsreader.woff2', 'fonts/inter.woff2', ...['hero', 'night', 'podium', 'chioma_sing', 'mic', 'book', 'ledger', 'av_chioma', 'av_david', 'av_amaka', 'av_tobi', 'av_esther', 'av_kelechi', 'av_ifeanyi', 'av_blessing'].map(n => 'art/' + n + '.webp')];
+const V = 'mm-9';
+const FILES = ['./', 'app.css', 'app.js', 'state.js', 'coach.js', 'takes.js', 'voice.js', 'lessons.js', 'levels.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'fonts/gochi.woff2', 'fonts/newsreader.woff2', 'fonts/inter.woff2', ...['hero', 'night', 'podium', 'chioma_sing', 'mic', 'book', 'ledger', 'av_chioma', 'av_david', 'av_amaka', 'av_tobi', 'av_esther', 'av_kelechi', 'av_ifeanyi', 'av_blessing'].map(n => 'art/' + n + '.webp')];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mm-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

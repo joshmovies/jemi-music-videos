@@ -57,7 +57,7 @@ const State = (() => {
   function stats(s, today) {
     const g = days(s), all = Object.keys(g).sort(), m = monday(today); let d = g[today] === undefined ? shift(today, -1) : today, streak = 0;
     while (g[d] !== undefined) { streak++; d = shift(d, -1); }
-    let done = 0; while (s.lessons[done]) done++;
+    const done = Object.keys(s.lessons).filter(k => k < 900).length;   /* 901 to 903 are appraisals */
     return { total: all.reduce((n, k) => n + g[k], 0), week: all.filter(k => k >= m).reduce((n, k) => n + g[k], 0), streak, last: all[all.length - 1] || '', first: all[0] || '', done, best: Math.max(0, ...s.takes.map(t => t.s), ...Object.keys(s.best).map(k => s.best[k])) };
   }
   return { RUB, FACES, fresh, clean, merge, days, stats, shift, monday, newDev, isDay, isTime };

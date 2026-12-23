@@ -31,9 +31,12 @@ function earn(p) { const g = S.pts[DEV] = S.pts[DEV] || {}; g[day()] = (g[day()]
 
 /* ---- lessons: the next one opens the day after you pass, at your chosen time ---- */
 const passed = i => S.lessons[i] && S.lessons[i].passed;
-const cur = () => { let i = 0; while (i < LESSONS.length && passed(i)) i++; return i; };
-function opens(i) { if (i === 0) return null; const p = passed(i - 1); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
-const isOpen = i => { const o = opens(i); return o === null || (o && now() >= o); };
+const L = k => k < 50 ? LESSONS[k] : MORE[k], level = () => Coach.level(S), lvl = k => Math.max(1, LEVELS.findIndex(v => v && v.path.includes(k))), path = k => LEVELS[lvl(k)].path, num = k => path(k).indexOf(k) + 1,
+  no = k => k < 50 ? k + 1 : k < 100 ? 0 : num(k), called = k => no(k) ? 'Lesson ' + no(k) : 'Singing lesson', prev = k => path(k)[num(k) - 2];   /* video lessons keep the number said in the video */
+const appraised = n => S.lessons[900 + n], cur = () => LEVELS[level()].path.find(k => !passed(k));   /* undefined when the level's lessons are finished */
+const count = n => LEVELS[n].path.filter(passed).length;
+function opens(i) { if (lvl(i) < level() || num(i) === 1) return null; const p = passed(prev(i)); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
+const isOpen = i => { if (lvl(i) > level()) return false; if (passed(i)) return true; const o = opens(i); return o === null || (o && now() >= o); };
 function when(i) { const o = opens(i); if (!o) return ''; const t = clock(S.time); return day(o) === day() ? 'Opens today at ' + t : day(o) === day(plus(now(), 1)) ? 'Opens tomorrow at ' + t : 'Opens ' + o.toLocaleDateString('en-GB', { weekday: 'long' }) + ' at ' + t; }
 
 /* ---- drawings ---- */
@@ -85,12 +88,12 @@ function readCode(c) {
 }
 /* the same singer's progress is joined; somebody else's replaces what is here, after asking */
 function takeIn(n) {
-  if (begun() && n.name.toLowerCase() !== S.name.toLowerCase()) { if (!confirm(`This is ${n.name}'s progress. Replace ${S.name}'s progress on this phone with it?`)) return false; forget(); Takes.clear().catch(() => { }); S = n; }
+  if (begun() && n.name.toLowerCase() !== S.name.toLowerCase()) { if (!confirm(`This is ${n.name}'s progress. Replace ${S.name}'s progress on this phone with it?`)) return false; forget(); disk.set('.ap', null); disk.set('.apfail', null); Takes.clear().catch(() => { }); S = n; }
   else S = { ...State.merge(S, n, ANY), alarm: S.alarm };
   save(); return true;
 }
 
-const VERSION = '1.7';
+const VERSION = '1.8';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -113,7 +116,7 @@ async function sync() {
 }
 addEventListener('online', () => { if (acct) sync(); });
 /* what the reminder should say; the service worker reads it when a reminder arrives */
-function note() { if (!('caches' in window) || !S.name) return; const i = cur(), t = stats(); caches.open('note').then(c => c.put('note.json', new Response(JSON.stringify({ name: S.name, lesson: i < LESSONS.length ? i + 1 : 0, streak: t.streak, last: t.last })))).catch(() => { }); }
+function note() { if (!('caches' in window) || !S.name) return; const i = cur(), t = stats(); caches.open('note').then(c => c.put('note.json', new Response(JSON.stringify({ name: S.name, lesson: i === undefined ? 0 : no(i), streak: t.streak, last: t.last })))).catch(() => { }); }
 
 /* ---- reminders sent by the app ---- */
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -180,7 +183,7 @@ const Screens = {
     ${installed() ? '' : `<h3 class="sh">The app</h3><div class="sets">${line('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>', 'Put it on your Home Screen', '', 'install')}</div>`}
     <p class="sm mute" style="text-align:center;margin-top:20px">MusicMentor by JEMI. Version ${VERSION}</p>`, { tab: 'settings' });
     $('#st').addEventListener('change', e => { if (!e.target.value) return; const had = S.alarm; S.time = e.target.value; mine(); go('settings'); toast(acct && acct.push ? 'Lessons and your reminder are now at ' + clock(S.time) : had && had !== S.time ? 'Lessons now open at ' + clock(S.time) + '. Change your alarm too.' : 'Lessons now open at ' + clock(S.time)); });
-    on('#wipe', () => { if (confirm(acct ? 'Delete everything on this phone, recordings included, and sign out? Your lessons, scores and points stay online, so you can sign in again.' : 'Delete your lessons, scores, points and recordings from this phone? This cannot be undone.')) { const k = acct && acct.key; remindOff().catch(() => { }).then(() => k && api('out', { key: k }).catch(() => { })); forget(); Takes.clear().catch(() => { }); S = fresh(); disk.set('', null); go('welcome'); } });
+    on('#wipe', () => { if (confirm(acct ? 'Delete everything on this phone, recordings included, and sign out? Your lessons, scores and points stay online, so you can sign in again.' : 'Delete your lessons, scores, points and recordings from this phone? This cannot be undone.')) { const k = acct && acct.key; remindOff().catch(() => { }).then(() => k && api('out', { key: k }).catch(() => { })); forget(); disk.set('.ap', null); disk.set('.apfail', null); Takes.clear().catch(() => { }); S = fresh(); disk.set('', null); go('welcome'); } });
   },
   install() {
     const st = isIOS ? ['Tap the <strong>Share</strong> button in Safari.', 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Open MusicMentor from the new icon.'] : ['Open your browser menu.', 'Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.', 'Open MusicMentor from the new icon.'];
@@ -245,43 +248,47 @@ const Screens = {
     on('#al', () => { S.alarm = S.time; save(); toast('Alarm noted for ' + clock(S.time)); go(setup ? 'range' : 'settings'); });
   },
   today() {
-    const i = cur(), a = active(), m = monday(), { streak: st, first } = stats(), t = day(), fin = i >= LESSONS.length, open = !fin && isOpen(i), hr = now().getHours();
+    const i = cur(), n = i === undefined ? 0 : num(i), lv = level(), a = active(), m = monday(), { streak: st, first } = stats(), t = day(), fin = !n, open = !fin && isOpen(i), hr = now().getHours();
     const line = !a.size ? 'Welcome. Start here.' : a.has(t) ? 'You showed up today!' : st > 1 ? `${st} days in a row!` : st ? 'Come back for day 2.' : 'No wahala, carry on.';
-    const text = fin ? 'You have passed every lesson so far. New ones are on the way, so keep practising.' : open ? (i ? `You passed lesson ${i}. Lesson ${i + 1} is waiting for you.` : 'Your first lesson takes about 2 minutes. Then a quick test.') : `You passed lesson ${i}. Practise a little while you wait for the next one.`;
+    const text = fin ? (appraised(lv) ? 'You have finished all 3 levels. Keep practising, because a voice goes rusty.' : `You have finished the ${LEVELS[lv].name} lessons. Now prove it in the appraisal.`) : open ? (n > 1 ? `Your next lesson is waiting for you.` : lv > 1 ? `Welcome to ${LEVELS[lv].name} level. The marking is stricter from here.` : 'Your first lesson takes about 2 minutes. Then a quick test.') : `You passed ${esc(L(prev(i)).title)}. Practise a little while you wait for the next one.`;
     const wk = [...'MTWTFSS'].map((c, k) => { const d = day(plus(m, k)), s = a.has(d) ? [DONE, 'done'] : d === t ? [TODAY, 'today'] : d < t && a.size && d >= first ? [MISS, 'missed'] : [LATER, '']; return `<div aria-label="${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][k]} ${s[1]}">${c}${s[0]}</div>`; }).join('');
     const nx = nextEx();
     show(`<div class="stack"><div class="row between" style="align-items:flex-start"><div class="grow"><h1>${hr < 12 ? 'Morning' : hr < 16 ? 'Afternoon' : 'Evening'},<br>${esc(S.name)}.</h1><p class="say">${line}</p></div><button data-go="settings" aria-label="Settings" style="text-align:center"><img src="art/av_${S.face}.webp" alt="" width="84" height="84"><span class="hand" style="font-size:18px;white-space:nowrap">${st}-day streak</span></button></div>
     <p class="mute" style="font-size:15px">${text}</p>
-    ${fin ? '' : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">Lesson ${i + 1}: ${esc(LESSONS[i].title)}</h2><p class="sm" style="margin:8px 0 12px">${LESSONS[i].mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:22px!important;padding:8px!important">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
+    ${fin ? (appraised(lv) ? '' : apCard(lv)) : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">${called(i)}: ${esc(L(i).title)}</h2><p class="sm" style="margin:8px 0 12px">${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:22px!important;padding:8px!important">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
     <div><h3>This week</h3><div class="week">${wk}</div></div>
     <div class="two"><button class="tile pink" data-go="${S.range ? 'sing/' + nx.id : 'range'}"><b>Practise</b><span class="sm">${S.range ? nx.title + '. 1 min.' : 'First, find your range. 1 min.'}</span></button><button class="tile deep" data-go="league"><b>${weekPts()} points</b><span class="sm">this week</span></button></div>
     ${coachCard()}
     ${!installed() && isIOS ? '<p class="sm mute">Tip: tap Share, then Add to Home Screen, and open it from there. Progress in Safari stays in Safari.</p>' : ''}</div>`, { tab: 'today' });
   },
-  learn() {
-    const c = cur(), left = LESSONS.length - c;
-    show(`<div class="row between"><div class="grow"><h1>Your lessons</h1><p class="say">${c ? `${c} down, ${left} to go.` : `${left} lessons ready.`}</p></div><img src="art/book.webp" alt="" style="width:108px"></div><p class="mute" style="font-size:15px;margin:10px 0 18px">Each new lesson opens the day after you pass the last test. More are being made.</p>
-    <ol class="path">${LESSONS.map((l, i) => { const p = passed(i), line = i < LESSONS.length - 1 ? '<i></i>' : ''; const s = S.lessons[i];
-      if (p) return `<li><div class="dot">${DONE}${line}</div><button class="txt" data-go="lesson/${i}"><h3>${esc(l.title)}</h3><p class="sm mute">Passed ${s.score}/3. Tap to watch again.</p></button></li>`;
-      if (i === c && isOpen(i)) return `<li><div class="dot"><div class="num">${i + 1}</div>${line}</div><div class="txt"><div class="box sun"><h2 style="font-size:24px">${esc(l.title)}</h2><p class="sm" style="margin:5px 0 12px">${l.mins} min, then a 3-question test</p><button class="btn" data-go="lesson/${i}">Watch lesson ${ARROW}</button></div></div></li>`;
-      return `<li class="mute"><div class="dot">${LOCK}${line}</div><div class="txt"><h3>${esc(l.title)}</h3><p class="sm">${i === c ? when(i) : `Opens after lesson ${i}`}</p></div></li>`; }).join('')}</ol>`, { tab: 'learn' });
+  learn(a) {
+    const lv = level(), n = LEVELS[+a] ? +a : lv, v = LEVELS[n], c = cur(), P = v.path, d = count(n), shut = n > lv;
+    show(`<div class="row between"><div class="grow"><h1>Your lessons</h1><p class="say">${shut ? `Opens after ${LEVELS[n - 1].name}.` : d === P.length ? 'All done.' : d ? `${d} down, ${P.length - d} to go.` : `${P.length} lessons ready.`}</p></div><img src="art/book.webp" alt="" style="width:92px"></div>
+    <div class="lv" role="group" aria-label="Level">${[1, 2, 3].map(q => `<button data-go="learn/${q}"${q === n ? ' aria-current="true"' : ''}>${LEVELS[q].name}</button>`).join('')}</div>
+    <p class="mute" style="font-size:15px;margin:12px 0 16px">${v.about} A note counts as in tune within ${v.limit}.</p>
+    ${n === 1 && lv === 1 && c !== undefined ? '<button class="box mint row" data-go="appraise/1" style="width:100%;margin-bottom:18px"><span class="grow"><b>Already sing well?</b><br><span class="sm">Take the Beginner appraisal now and move straight up.</span></span></button>' : ''}
+    <ol class="path">${P.map((k, i) => { const l = L(k), line = '<i></i>', s = S.lessons[k], ready = !shut && isOpen(k), kind = l.body && !l.video ? 'Read and listen' : 'Watch';
+      if (passed(k)) return `<li><div class="dot">${DONE}${line}</div><button class="txt" data-go="lesson/${k}"><h3>${esc(l.title)}</h3><p class="sm mute">Passed ${s.score}/3. Tap to see it again.</p></button></li>`;
+      if (k === c && ready) return `<li><div class="dot"><div class="num">${no(k) || '♪'}</div>${line}</div><div class="txt"><div class="box sun"><h2 style="font-size:24px">${esc(l.title)}</h2><p class="sm" style="margin:5px 0 12px">${l.mins} min, then a 3-question test</p><button class="btn" data-go="lesson/${k}">${kind} ${ARROW}</button></div></div></li>`;
+      if (ready) return `<li><div class="dot">${LATER}${line}</div><button class="txt" data-go="lesson/${k}"><h3>${esc(l.title)}</h3><p class="sm mute">Open. Take it any time.</p></button></li>`;
+      return `<li class="mute"><div class="dot">${LOCK}${line}</div><div class="txt"><h3>${esc(l.title)}</h3><p class="sm">${k === c ? when(k) : i ? `Opens after ${called(prev(k)).toLowerCase()}${no(prev(k)) ? '' : ', ' + L(prev(k)).title}` : `Opens after the ${LEVELS[n - 1].name} appraisal`}</p></div></li>`; }).join('')}
+      <li${apOpen(n) || appraised(n) ? '' : ' class="mute"'}><div class="dot">${appraised(n) ? DONE : apOpen(n) ? TODAY : LOCK}</div><div class="txt">${appraised(n) ? `<h3>${v.name} appraisal</h3><p class="sm">Passed: ${GRADES[appraised(n).score]}. <button data-go="appraise/${n}" style="text-decoration:underline">Take it again</button></p>` : apOpen(n) && c === undefined ? apCard(n) : `<h3>${v.name} appraisal</h3><p class="sm">Opens when you have passed every lesson here.</p>`}</div></li></ol>`, { tab: 'learn' });
   },
   lesson(n) {
-    const i = +n, l = LESSONS[i]; if (!l || (!passed(i) && (i !== cur() || !isOpen(i)))) return go('learn');
+    const i = +n, l = L(i); if (!l || !isOpen(i)) return go('learn');
+    if (l.body) return read(i, l);
     const f = 'video/L' + String(i + 1).padStart(2, '0');
-    show(`${back('learn')}<p class="hand" style="font-size:21px;color:var(--rust)">Lesson ${i + 1}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1><video controls playsinline preload="none" poster="${f}.webp" src="${f}.mp4"></video><p class="sm mute" id="verr" hidden style="margin-top:8px">The video needs data to load. The points below cover the same lesson.</p>
-    <h3 style="margin:22px 0 10px">Hold on to this</h3><div class="stack" style="gap:8px">${l.points.map(p => `<p class="li">${esc(p)}</p>`).join('')}</div>
-    <div class="box pink" style="margin-top:18px"><b class="hand" style="font-weight:400;font-size:22px">When you sing</b><p>${esc(l.sing)}</p></div><div class="box card" style="margin-top:12px"><b class="hand" style="font-weight:400;font-size:22px">Try it today</b><p>${esc(l.home)}</p></div>
-    <button class="btn" data-go="test/${i}" style="margin-top:20px">Take the test ${ARROW}</button>`, { bare: true });
+    show(`${back('learn')}<p class="hand" style="font-size:21px;color:var(--rust)">${called(i)}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1><video controls playsinline preload="none" poster="${f}.webp" src="${f}.mp4"></video><p class="sm mute" id="verr" hidden style="margin-top:8px">The video needs data to load. The points below cover the same lesson.</p>
+    ${lessonEnd(i, l)}`, { bare: true });
     const v = $('video'); v.addEventListener('error', () => { $('#verr').hidden = false; }); leave = () => v.pause();
   },
   test(n) {
-    const i = +n, l = LESSONS[i]; if (!l || (!passed(i) && (i !== cur() || !isOpen(i)))) return go('learn');
+    const i = +n, l = L(i); if (!l || !isOpen(i)) return go('learn');
     let k = 0, right = 0, snd = null; leave = () => snd && snd.stop();
     const ask = () => {
       const q = l.test[k], opts = q.a.map((t, j) => ({ t, ok: j === 0 })).sort(() => Math.random() - .5);
       show(`${back('lesson/' + i)}<div class="bar" role="img" aria-label="Question ${k + 1} of 3"><i style="width:${(k + 1) / 3 * 100}%"></i></div><p class="hand mute" style="font-size:20px;margin:16px 0 4px">Question ${k + 1} of 3</p><h1 style="font-size:31px;line-height:1.12;margin-bottom:20px">${esc(q.q)}</h1>${q.play ? `<button class="btn line" id="hear" style="margin-bottom:14px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 26).replace('<svg', '<svg style="color:inherit"')}Play the notes</button>` : ''}<div class="stack" style="gap:10px">${opts.map((o, j) => `<button class="opt" data-o="${j}">${esc(o.t)}</button>`).join('')}</div><div id="why" style="margin-top:18px"></div>`, { bare: true });
-      on('#hear', () => { if (snd) snd.stop(); snd = Voice.play(q.play.map((m, j) => ({ m, at: j * .9, len: .85 }))); });
+      on('#hear', () => { if (snd) snd.stop(); snd = playNotes(q.play); });
       view.querySelectorAll('.opt').forEach(b => on(b, () => {
         const o = opts[+b.dataset.o]; if (o.ok) right++;
         view.querySelectorAll('.opt').forEach((x, j) => { x.disabled = true; if (opts[j].ok) { x.classList.add('right'); x.insertAdjacentHTML('beforeend', `<span style="width:24px;flex-shrink:0">${TICK}</span>`); } else if (x === b) x.classList.add('wrong'); });
@@ -292,7 +299,7 @@ const Screens = {
     const done = () => {
       const ok = right >= 2, was = passed(i);
       if (ok) { const o = S.lessons[i] || {}; S.lessons[i] = { passed: o.passed || Date.now(), score: Math.max(o.score || 0, right) }; save(); if (!was) { earn(20); } }
-      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + (i + 1 < LESSONS.length ? `Lesson ${i + 2} opens tomorrow at ${clock(S.time)}.` : 'That was the last lesson for now.')) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button>${acct ? '' : '<button class="link" data-go="account" style="color:var(--teal)">Save this online so you never lose it</button>'}<button class="link" data-go="today">Back to Today</button>` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
+      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + after(i)) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button>${acct ? '' : '<button class="link" data-go="account" style="color:var(--teal)">Save this online so you never lose it</button>'}<button class="link" data-go="today">Back to Today</button>` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
     };
     ask();
   },
@@ -326,16 +333,19 @@ const Screens = {
   practise() {
     if (!S.range) return go('range');
     const nx = nextEx();
-    show(`<div class="row between"><div class="grow"><h1>Practise</h1><p class="say">Full voice, no shame.</p></div><img src="art/mic.webp" alt="" style="width:92px"></div><div class="stack" style="gap:10px;margin-top:16px">${Voice.EX.map(e => `<button class="opt" data-go="sing/${e.id}" ${e === nx ? 'style="background:var(--sun)!important"' : ''}><span><b style="font:800 20px/1.2 var(--serif)">${e.title}</b><br><span class="sm">${e.sub}</span></span><span class="hand" style="font-size:24px;text-align:right;white-space:nowrap">${S.best[e.id] !== undefined ? 'Best ' + S.best[e.id] : e === nx ? 'Next' : ''}</span></button>`).join('')}<button class="opt" data-go="free" style="background:var(--pink)!important"><span><b style="font:800 20px/1.2 var(--serif)">Your own song</b><br><span class="sm">Sing up to 1 minute of anything</span></span><span class="hand" style="font-size:24px;white-space:nowrap">${S.best.free !== undefined ? 'Best ' + S.best.free : ''}</span></button></div><button class="link" data-go="range">Your range: ${Voice.noteName(S.range.lo)} to ${Voice.noteName(S.range.hi)}. ${S.range.est ? 'Measure it' : 'Change'}</button>`, { tab: 'practise' });
+    show(`<div class="row between"><div class="grow"><h1>Practise</h1><p class="say">Full voice, no shame.</p></div><img src="art/mic.webp" alt="" style="width:92px"></div><div class="stack" style="gap:10px;margin-top:16px">${[1, 2, 3].map(q => exList(q, nx)).join('')}<h3 class="sh" style="margin:14px 0 0">Anything you like</h3><button class="opt" data-go="free" style="background:var(--pink)!important"><span><b style="font:800 20px/1.2 var(--serif)">Your own song</b><br><span class="sm">Sing up to 1 minute of anything</span></span><span class="hand" style="font-size:24px;white-space:nowrap">${S.best.free !== undefined ? 'Best ' + S.best.free : ''}</span></button></div><p class="sm mute" style="margin-top:14px">If singing hurts or your voice goes hoarse, stop and rest it.</p><button class="link" data-go="range">Your range: ${Voice.noteName(S.range.lo)} to ${Voice.noteName(S.range.hi)}. ${S.range.est ? 'Measure it' : 'Change'}</button>`, { tab: 'practise' });
   },
-  sing(id) {
-    const ex = Voice.EX.find(e => e.id === id); if (!ex) return go('practise'); if (!S.range) return go('range');
-    const span = Math.max(...ex.notes.map(n => n[0])), doh = Voice.doh(S.range, span), tl = Voice.timeline(ex, doh), len = Voice.total(tl);
+  sing(id, ap) {   /* ap: called from an appraisal, with what to do when the take is marked */
+    const ex = Voice.EX.find(e => e.id === id); if (!ex || (!ap && !exOpen(ex))) return go('practise'); if (!S.range) return go('range');
+    const low = Math.min(...ex.notes.map(n => n[0])), span = Math.max(...ex.notes.map(n => n[0])) - low, turn = Math.floor(Date.now() / 864e5) + Voice.EX.indexOf(ex), doh = Voice.doh(S.range, span, turn) - low, tl = Voice.timeline(ex, doh), len = Voice.total(tl);
+    /* help shrinks by level: 1 hears it all and sees the live line, 2 hears it once and sees the line afterwards, 3 gets doh and reads sol-fa */
+    const help = ap ? 0 : ex.lv === 1 ? 3 : ex.lv === 2 ? 2 : 1, flat = ex.lv === 3, look = { IN: Voice.RULE[ex.lv].IN, flat, mute: help < 3 }; let used = false;
     let raf = 0, snd = null, dead = false, timer = 0; const stop = () => { dead = true; cancelAnimationFrame(raf); clearTimeout(timer); snd && snd.stop(); Voice.close(); }; leave = stop;
-    show(`${back('practise')}<div class="row between"><div class="grow"><h1 style="font-size:36px">${ex.title}</h1><p class="say" id="cue">Doh is ${Voice.noteName(doh)}</p></div></div><div class="box card" style="padding:12px 10px 10px;margin-top:14px"><canvas id="cv" height="230"></canvas><div class="key" style="padding:6px 6px 0"><span><i style="height:5px;background:var(--teal)"></i>You</span><span><i style="height:5px;background:var(--rust)"></i>Off the note</span><span><i style="height:10px;background:var(--sun)"></i>Target</span></div></div><p class="mute" style="margin:14px 0 18px">${ex.tip}</p><div id="ctl"></div>`, { bare: true });
-    const g = graph($('#cv'), tl, len), pts = [];
-    const idle = () => { $('#ctl').innerHTML = `<div class="two"><button class="btn line" id="hr">Hear it</button><button class="btn" id="sg">Sing it</button></div>`; on('#hr', hear); on('#sg', () => sing()); };
-    const hear = () => { if (snd) snd.stop(); snd = Voice.play(tl.map(n => ({ m: n.m, at: n.at, len: n.len * .96 }))); const t0 = performance.now() + 120; cancelAnimationFrame(raf); const f = () => { if (dead) return; const t = (performance.now() - t0) / 1000; g([], Math.min(t, len)); if (t < len) raf = requestAnimationFrame(f); else g([], null); }; f(); };
+    show(`${back(ap ? 'learn' : 'practise')}<div class="row between"><div class="grow">${ap ? `<p class="hand" style="font-size:21px;color:var(--rust)">${ap.label}</p>` : ''}<h1 style="font-size:36px">${ex.title}</h1><p class="say" id="cue">Doh is ${Voice.noteName(doh)}</p></div></div><div class="box card" style="padding:12px 10px 10px;margin-top:14px"><canvas id="cv" height="${flat ? 110 : 230}"></canvas><div class="key" style="padding:6px 6px 0">${help === 3 ? '<span><i style="height:5px;background:var(--teal)"></i>You</span><span><i style="height:5px;background:var(--rust)"></i>Off the note</span>' : ''}<span><i style="height:10px;background:var(--sun)"></i>${flat ? 'How long to hold' : 'Target'}</span></div></div><p class="mute" style="margin:14px 0 18px">${ap ? 'You get doh and nothing else. Take your time before you start.' : ex.tip + (help === 2 ? ' You can hear the tune once. Your line shows after you sing.' : help === 1 ? ' You get doh only. Read the rest.' : '')}</p><div id="ctl"></div>`, { bare: true });
+    const g = graph($('#cv'), tl, len, look), pts = [];
+    const idle = () => { const all = help === 3 || (help === 2 && !used); $('#ctl').innerHTML = `<div class="two"><button class="btn line" id="hr">${all ? 'Hear it' : 'Hear doh'}</button><button class="btn" id="sg">Sing it</button></div>`; on('#hr', () => all ? hear() : first()); on('#sg', () => sing()); };
+    const first = () => { if (snd) snd.stop(); snd = Voice.play([{ m: doh, at: 0, len: 2 }]); };
+    const hear = () => { used = true; if (help === 2) idle(); if (snd) snd.stop(); snd = Voice.play(tl.map(n => ({ m: n.m, at: n.at, len: n.len * .96 }))); const t0 = performance.now() + 120; cancelAnimationFrame(raf); const f = () => { if (dead) return; const t = (performance.now() - t0) / 1000; g([], Math.min(t, len)); if (t < len) raf = requestAnimationFrame(f); else g([], null); }; f(); };
     const sing = async () => {
       if (snd) snd.stop(); cancelAnimationFrame(raf); g([], null); $('#ctl').innerHTML = '<p class="hand" style="font-size:24px;text-align:center">Turning on the microphone…</p>';
       try { await Voice.open(); } catch (e) { return noMic(e); } if (dead) return Voice.close();
@@ -343,10 +353,27 @@ const Screens = {
       const cnt = () => { if (dead) return; if (n) { $('#ctl').innerHTML = `<p class="big pop" style="text-align:center;font-size:84px">${n--}</p>`; timer = setTimeout(cnt, b); } else run(); }; cnt();
     };
     const run = () => {
-      Voice.startRec(); const t0 = performance.now(); $('#ctl').innerHTML = `<button class="stop" id="x" aria-label="Stop"><span style="width:30px;height:30px;background:var(--ink);border-radius:6px"></span></button>`; on('#x', () => go('sing/' + id));
-      let now0 = ''; const f = async () => { if (dead) return; const t = (performance.now() - t0) / 1000, p = Voice.read(); pts.push({ t, f: p.f, rms: p.rms }); g(pts, t); const c = tl.find(n => t >= n.at && t < n.at + n.len), w = c ? 'Sing ' + Voice.solfa(c.s) : ''; if (w && w !== now0) $('#cue').textContent = now0 = w; if (t < len + .15) raf = requestAnimationFrame(f); else { const blob = await Voice.stopRec(); Voice.close(); if (dead) return; leave = null; result(id, Voice.scoreExercise(ex, tl, pts), blob); } }; f();
+      Voice.startRec(); const t0 = performance.now(); $('#ctl').innerHTML = `<button class="stop" id="x" aria-label="Stop"><span style="width:30px;height:30px;background:var(--ink);border-radius:6px"></span></button>`; on('#x', () => ap ? go('appraise/' + ex.lv) : go('sing/' + id));
+      let now0 = ''; const f = async () => { if (dead) return; const t = (performance.now() - t0) / 1000, p = Voice.read(); pts.push({ t, f: p.f, rms: p.rms }); g(pts, t); const c = tl.find(n => t >= n.at && t < n.at + n.len), w = c ? 'Sing ' + Voice.solfa(c.s) : ''; if (w && w !== now0) $('#cue').textContent = now0 = w; if (t < len + .15) raf = requestAnimationFrame(f); else { const blob = await Voice.stopRec(); Voice.close(); if (dead) return; leave = null; const r = Voice.scoreExercise(ex, tl, pts); if (ap) return ap.done(r, blob);
+        result(id, r, blob, help < 3); const cv = $('#rv'); if (cv) graph(cv, tl, len, { IN: look.IN })(pts, null); } }; f();
     };
     g([], null); idle();
+  },
+  /* the appraisal: 3 exercises, 2 tries each, then 10 questions. It is kept on this phone as it goes, so a phone call does not spoil it */
+  appraise(a) {
+    const n = +a, v = LEVELS[n], ap = disk.get('.ap'), w = apWait(n); if (!v || n > level() || !(apOpen(n) || appraised(n))) return go('learn'); if (!S.range) return go('range');
+    const on1 = ap && ap.n === n && !ap.end;
+    show(`${back('learn')}<div class="row between"><div class="grow"><h1 style="font-size:36px">${v.name} appraisal</h1><p class="say">No help this time.</p></div><img src="art/mic.webp" alt="" style="width:88px"></div>
+    <div class="stack" style="margin-top:18px;gap:10px"><p class="li">You sing 3 exercises. You get 2 tries at each, and the better one counts.</p><p class="li">Then you answer 10 questions from the lessons.</p><p class="li">A note counts only within ${v.limit}.</p><p class="li">Pass is 60, Merit is 75, Distinction is 87. You also need at least 7 of the 10 questions.</p><p class="li">Set aside about 10 minutes in a quiet place.</p></div>
+    ${w ? `<div class="box pink" style="margin-top:20px"><b>You can try again ${w}.</b><p class="sm" style="margin-top:4px">Use the time on the things you missed.</p></div><button class="btn" data-go="apresult/${n}" style="margin-top:14px">See what to work on ${ARROW}</button>` : `<button class="btn" id="ga" style="margin-top:22px">${on1 ? 'Carry on' : 'Start'} ${ARROW}</button>`}`, { bare: true });
+    on('#ga', () => { if (!on1) disk.set('.ap', apNew(n)); apNext(); });
+  },
+  apresult(a) {
+    const n = +a, ap = disk.get('.ap'); if (!ap || ap.n !== n || !ap.end) return go('learn'); const { sung, avg, g } = apMark(ap), v = LEVELS[n], weakEx = ap.ex.filter((x, i) => sung[i] < 60), weakL = [...new Set(ap.miss)];
+    show(`${back('learn')}<div style="text-align:center"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:120px;margin:0 auto 12px"><p class="hand" style="font-size:22px;color:var(--rust)">${v.name} appraisal</p><p class="big">${avg}</p><h1 style="font-size:32px;margin-top:8px">${g ? GRADES[g] + '.' : 'Not yet.'}</h1><p class="mute" style="margin:8px auto 0;max-width:310px">${g ? (n < 3 ? `${LEVELS[n + 1].name} level is open. The marking is stricter there.` : 'You have finished all 3 levels.') : avg < 60 && ap.right < 7 ? 'You needed 60 for singing and 7 of the 10 questions.' : avg < 60 ? 'The questions were fine. You needed 60 for singing.' : 'The singing was fine. You needed 7 of the 10 questions.'}</p></div>
+    <div class="box card" style="margin-top:18px">${ap.ex.map((x, i) => `<div class="row between" style="min-height:40px;border-bottom:1.5px dashed #CDBFA5"><span>${exName(x)}<br><span class="sm mute">Tries: ${ap.got[i].join(' and ')}</span></span><b class="hand" style="font-size:24px">${sung[i]}</b></div>`).join('')}<div class="row between" style="min-height:44px"><span>Questions</span><b class="hand" style="font-size:24px">${ap.right}/10</b></div></div>
+    ${weakEx.length || weakL.length ? `<h3 style="margin:20px 0 10px">Work on these</h3><div class="stack" style="gap:8px">${weakEx.map(x => `<button class="opt" data-go="sing/${x}"><span><b>Sing ${exName(x)}</b><br><span class="sm">Get it to 60 or more in practice</span></span></button>`).join('')}${weakL.map(k => isOpen(k) ? `<button class="opt" data-go="lesson/${k}"><span><b>${esc(L(k).title)}</b><br><span class="sm">Go through it again</span></span></button>` : `<p class="opt"><span><b>${esc(L(k).title)}</b><br><span class="sm">You will get to this lesson.</span></span></p>`).join('')}</div>` : ''}
+    ${!g && apWait(n) ? `<p class="mute" style="margin-top:16px">You can try again ${apWait(n)}.</p>` : ''}<button class="btn" data-go="${g && n < 3 ? 'learn' : 'today'}" style="margin-top:20px">${g && n < 3 ? 'See the next level' : 'Back to Today'} ${ARROW}</button>`, { bare: true });
   },
   free() {
     let raf = 0, dead = false, done = false; const pts = [], stop = () => { dead = true; cancelAnimationFrame(raf); Voice.close(); }; leave = stop;
@@ -355,7 +382,7 @@ const Screens = {
     on('#st', async () => {
       try { await Voice.open(); } catch (e) { return noMic(e); } if (dead) return Voice.close();
       Voice.startRec(); const t0 = performance.now(); $('#ctl').innerHTML = `<button class="stop" id="x" aria-label="Stop and get feedback"><span style="width:30px;height:30px;background:var(--ink);border-radius:6px"></span></button><p class="hand" style="font-size:21px;margin-top:8px">Tap to stop</p>`;
-      const end = async () => { if (done || dead) return; done = true; cancelAnimationFrame(raf); const blob = await Voice.stopRec(); Voice.close(); leave = null; result('free', Voice.scoreFree(pts), blob); }; on('#x', end);
+      const end = async () => { if (done || dead) return; done = true; cancelAnimationFrame(raf); const blob = await Voice.stopRec(); Voice.close(); leave = null; result('free', Voice.scoreFree(pts, level()), blob); }; on('#x', end);
       const f = () => { if (dead || done) return; const t = (performance.now() - t0) / 1000, p = Voice.read(); pts.push({ t, f: p.f, rms: p.rms }); g(pts, t); $('#ck').firstChild.textContent = Voice.at(t) + ' '; t < 60 ? raf = requestAnimationFrame(f) : end(); }; f();
     });
   },
@@ -363,7 +390,7 @@ const Screens = {
     const T = S.takes.slice(-20), l = T[T.length - 1], b = Math.max(0, ...S.takes.map(t => t.s));
     const ch = T.length > 1 ? `<svg viewBox="0 0 320 130" style="width:100%;display:block" role="img" aria-label="Your last ${T.length} scores, from ${T[0].s} to ${l.s}">${[0, 50, 100].map(v => `<path d="M26 ${116 - v}H318" stroke="#CDBFA5" stroke-width="1.5"/><text x="20" y="${120 - v}" text-anchor="end" font-size="11" fill="#5F5443" font-family="Inter">${v}</text>`).join('')}<path d="M${T.map((t, i) => `${30 + i * 280 / (T.length - 1)} ${116 - t.s}`).join('L')}" fill="none" stroke="#1F7A73" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="310" cy="${116 - l.s}" r="6" fill="#D9531E" stroke="#1B1712" stroke-width="2"/></svg>` : '<p class="mute">Record 2 takes and your chart starts here.</p>';
     show(`<div class="row between" style="align-items:flex-start"><div class="grow"><h1>Your progress</h1><p class="say">${S.takes.length ? S.takes.length + (S.takes.length > 1 ? ' takes so far.' : ' take so far.') : 'Your first take is waiting.'}</p></div><img src="art/av_${S.face}.webp" width="64" height="64" alt=""></div>
-    <div class="stack" style="margin-top:16px">${coachCard()}<div class="box card"><h3 style="margin-bottom:10px">Practice scores</h3>${ch}</div><div class="three"><div class="mint"><span class="sm">Best score</span><b>${b || '–'}</b></div><div class="pink"><span class="sm">Streak</span><b>${streak()}</b></div><div class="mint"><span class="sm">Lessons</span><b>${cur()}/${LESSONS.length}</b></div></div>
+    <div class="stack" style="margin-top:16px">${coachCard()}<div class="box card"><h3 style="margin-bottom:8px">Your level: ${LEVELS[level()].name}</h3>${[1, 2, 3].map(n => `<div class="row between" style="min-height:36px"><span>${LEVELS[n].name} appraisal</span><b class="hand" style="font-weight:400;font-size:21px">${appraised(n) ? GRADES[appraised(n).score] : 'Not yet'}</b></div>`).join('')}</div><div class="box card"><h3 style="margin-bottom:10px">Practice scores</h3>${ch}</div><div class="three"><div class="mint"><span class="sm">Best score</span><b>${b || '–'}</b></div><div class="pink"><span class="sm">Streak</span><b>${streak()}</b></div><div class="mint"><span class="sm">Lessons</span><b>${count(level())}/${LEVELS[level()].path.length}</b></div></div>
     <button class="box deep" data-go="range" style="padding:16px 18px;border-radius:var(--rough);background:var(--deep);color:var(--cream)"><span class="sm">Comfortable range</span><span class="big" style="display:block;font-size:34px;margin-top:4px">${S.range && !S.range.est ? Voice.noteName(S.range.lo) + ' to ' + Voice.noteName(S.range.hi) : 'Measure it'}</span></button>
     ${S.takes.length ? `<div><h3 style="margin-bottom:6px">Last takes</h3>${S.takes.slice(-5).reverse().map(t => `<div class="tk"><span class="slot" data-slot="${t.t}"></span><span class="grow">${exName(t.x)}<br><span class="sm mute">${dated(t.d)}</span></span><b class="hand">${t.s}</b></div>`).join('')}<div id="allrec"></div></div>` : `<button class="btn" data-go="practise">Practise now ${ARROW}</button>`}</div>`, { tab: 'progress' });
     if (S.takes.length) Takes.all().then(k => { if (screen !== 'progress' || !k.length) return; const near = k.filter(o => $(`[data-slot="${o.t}"]`)); near.forEach(o => { $(`[data-slot="${o.t}"]`).innerHTML = playBtn(o.t, exName(o.x) + ', ' + o.s); }); players(near); $('#allrec').innerHTML = '<button class="btn line" data-go="recordings" style="margin-top:14px">Hear how far you have come</button>'; }).catch(() => { });
@@ -389,7 +416,7 @@ const Screens = {
     }).catch(() => { if (screen === 'recordings') $('#rl').innerHTML = '<p>This phone is not letting us keep recordings. Turn off Private Browsing.</p>'; });
   },
   league() {
-    const pay = [['Lesson finished', 10], ['Test passed', 10], ['Practice take, up to 5 a day', 5], ['Beat your best score', 15]];
+    const pay = [['Lesson test passed', 20], ['Appraisal passed', 50], ['Practice take, up to 5 a day', 5], ['Beat your best score', 15]];
     show(`<h1>${weekPts()} points</h1><p class="say">this week, ${esc(S.name)}.</p><p class="mute" style="font-size:15px;margin:12px 0 8px">Points come from showing up and getting better, not from who has the best voice. The week restarts on Monday.</p><img src="art/podium.webp" alt="" style="width:100%"><div style="border-top:3px solid var(--ink);padding-top:16px" class="stack"><div id="lg"></div><div><h3 style="margin-bottom:4px">How to earn points</h3>${pay.map(([n, p]) => `<div class="row between" style="min-height:42px;border-bottom:1.5px dashed #CDBFA5"><span>${n}</span><b class="hand" style="font-weight:400;font-size:24px">+${p}</b></div>`).join('')}</div><p class="sm mute">You have ${allPts()} points in all.</p></div>`, { tab: 'league' });
     const box = $('#lg'), put = h => { if (box.isConnected) box.innerHTML = h; };
     const note = (h, p, b) => `<div class="box deep"><p class="hand" style="font-size:24px;line-height:1.15">${h}</p><p class="sm" style="margin-top:4px">${p}</p>${b || ''}</div>`, leaveBtn = '<button class="link" id="lv">Leave the league</button>';
@@ -423,19 +450,67 @@ function players(list) {
 const playBtn = (t, n) => `<button class="play" data-p="${t}" aria-label="Play ${esc(n)}">${PLAY}</button>`;
 /* the coach's note, as a card. It opens the full note */
 const coachCard = () => { const n = Coach.note(S); return n.need ? '' : `<button class="box mint coach" data-go="coach"><img src="art/av_chioma.webp" alt="" width="58" height="58"><span class="grow"><span class="hand" style="font-size:20px">Your coach noticed</span><br><b>${esc(n.h)}</b></span>${ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4)}</button>`; };
+/* ---- levels, reading lessons and appraisals ---- */
+const GRADES = ['', 'Pass', 'Merit', 'Distinction'], WAIT = 2 * 864e5;
+const exOpen = e => e.lv <= level() || S.best[e.id] !== undefined;   /* an exercise already sung stays open */
+const exList = (q, nx) => `<h3 class="sh" style="margin:${q > 1 ? 14 : 0}px 0 0">${LEVELS[q].name}</h3>${q > level() ? `<p class="sm mute">Opens after the ${LEVELS[q - 1].name} appraisal.</p>` : ''}${Voice.EX.filter(e => e.lv === q && exOpen(e)).map(e => `<button class="opt" data-go="sing/${e.id}" ${e === nx ? 'style="background:var(--sun)!important"' : ''}><span><b style="font:800 20px/1.2 var(--serif)">${e.title}</b><br><span class="sm">${e.sub}</span></span><span class="hand" style="font-size:24px;text-align:right;white-space:nowrap">${S.best[e.id] !== undefined ? 'Best ' + S.best[e.id] : e === nx ? 'Next' : ''}</span></button>`).join('')}`;
+const lessonEnd = (i, l) => `<h3 style="margin:22px 0 10px">Hold on to this</h3><div class="stack" style="gap:8px">${l.points.map(p => `<p class="li">${esc(p)}</p>`).join('')}</div>
+    <div class="box pink" style="margin-top:18px"><b class="hand" style="font-weight:400;font-size:22px">When you sing</b><p>${esc(l.sing)}</p></div><div class="box card" style="margin-top:12px"><b class="hand" style="font-weight:400;font-size:22px">Try it today</b><p>${esc(l.home)}</p></div>
+    <button class="btn" data-go="test/${i}" style="margin-top:20px">Take the test ${ARROW}</button>`;
+/* a list inside the notes is a chord, played softer so it does not distort */
+const playNotes = a => Voice.play(a.flatMap((m, j) => [].concat(m).map((q, _, c) => ({ m: q, at: j * .8, len: c.length > 1 ? 1.5 : .76, v: c.length > 1 ? 1.15 / c.length : 1 }))));
+function read(i, l) {
+  let snd = null; leave = () => { snd && snd.stop(); const v = $('video'); if (v) v.pause(); };
+  show(`${back('learn')}<p class="hand" style="font-size:21px;color:var(--rust)">${LEVELS[lvl(i)].name}, ${called(i).toLowerCase()}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1>${l.video ? `<video controls playsinline preload="none" poster="video/${l.video}.webp" src="video/${l.video}.mp4" style="margin-bottom:18px"></video>` : ''}<div class="stack" style="gap:16px;font-size:17px;line-height:1.5">${l.body.map(([t, p, b], j) => `<div><p>${esc(t)}</p>${p ? `<button class="btn line" data-h="${j}" style="margin-top:10px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 24).replace('<svg', '<svg style="color:inherit"')}${esc(b)}</button>` : ''}</div>`).join('')}</div>${lessonEnd(i, l)}`, { bare: true });
+  view.querySelectorAll('[data-h]').forEach(b => on(b, () => { if (snd) snd.stop(); snd = playNotes(l.body[+b.dataset.h][1]); }));
+}
+/* what comes after lesson i is passed */
+function after(i) { const c = cur(); return lvl(i) < level() ? '' : c === undefined ? `That was the last ${LEVELS[lvl(i)].name} lesson. The appraisal is open.` : isOpen(c) ? `${called(c)} is open now: ${esc(L(c).title)}.` : `${called(c)}, ${esc(L(c).title)}, opens tomorrow at ${clock(S.time)}.`; }
+/* Beginner can be taken on day 1 by somebody who already sings well */
+const apOpen = n => n <= level() && (n === 1 || count(n) === LEVELS[n].path.length);
+const apWait = n => { const f = (disk.get('.apfail') || {})[n], o = f && new Date(f + WAIT); return o && now() < o ? (day(o) === day() ? 'later today' : day(o) === day(plus(now(), 1)) ? 'tomorrow' : 'on ' + o.toLocaleDateString('en-GB', { weekday: 'long' })) + ' at ' + clock(String(o.getHours()).padStart(2, '0') + ':' + String(o.getMinutes()).padStart(2, '0')) : ''; };
+const apCard = n => { const w = apWait(n); return `<div class="box sun"><p class="hand" style="font-size:20px">${w ? 'Try again ' + w : 'Ready now'}</p><h2 style="font-size:24px">${LEVELS[n].name} appraisal</h2><p class="sm" style="margin:6px 0 12px">3 exercises and 10 questions. No help.</p><button class="btn" data-go="appraise/${n}">${w ? 'What to work on' : 'Take the appraisal'} ${ARROW}</button></div>`; };
+const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const apNew = n => ({ n, ex: mix(Voice.EX.filter(e => e.lv === n && e.id !== 'hold').map(e => e.id)).slice(0, 3), got: [[], [], []], at: 0, q: mix(LEVELS[n].path.flatMap(k => [0, 1, 2].map(j => [k, j]))).slice(0, 10), i: 0, right: 0, miss: [], end: 0 });
+/* the mark is the average of the 3 best tries; the questions decide only whether it stands */
+function apMark(ap) { const sung = ap.got.map(g => Math.max(0, ...g)), avg = Math.round(sung.reduce((a, b) => a + b, 0) / 3); return { sung, avg, g: avg < 60 || ap.right < 7 ? 0 : avg >= 87 ? 3 : avg >= 75 ? 2 : 1 }; }
+function apNext() {
+  const ap = disk.get('.ap'), keep = () => disk.set('.ap', ap); if (leave) { const f = leave; leave = null; f(); } screen = 'appraising';
+  if (ap.at < 3) {
+    const id = ap.ex[ap.at], k = ap.got[ap.at].length; screen = 'sing';
+    return Screens.sing(id, { label: `Exercise ${ap.at + 1} of 3, try ${k + 1} of 2`, done: (r, blob) => {
+      screen = 'appraising'; if (!r.ok) { show(`<h1 style="font-size:34px;margin-top:6vh">We could not hear enough singing.</h1><p class="mute" style="margin:12px 0 22px">That try does not count. Find a quieter place and hold the phone about a hand's length from your mouth.</p><button class="btn" id="n">Try again ${ARROW}</button>`, { bare: true }); return on('#n', apNext); }
+      ap.got[ap.at].push(r.score); const t = keepTake(id, r); if (blob && blob.size) Takes.add({ t, x: id, s: r.score, d: day() }, blob).catch(() => { }); earn(0);
+      const two = ap.got[ap.at].length > 1, move = () => { ap.at++; keep(); apNext(); }; keep();
+      show(`<div style="text-align:center;padding-top:8vh"><p class="hand" style="font-size:22px;color:var(--rust)">${exName(id)}, try ${two ? 2 : 1}</p><p class="big" style="margin:8px 0">${r.score}</p><p class="mute" style="max-width:310px;margin:0 auto 24px">${esc(r.verdict)}</p>${two ? '' : `<button class="btn" id="ag">Use my second try ${ARROW}</button>`}<button class="${two ? 'btn' : 'link'}" id="mv">${two ? `Your best was ${Math.max(...ap.got[ap.at])}. Next` : 'Keep this score and move on'}</button></div>`, { bare: true }); on('#ag', apNext); on('#mv', move);
+    } });
+  }
+  if (ap.i >= 10) {
+    ap.end = Date.now(); keep(); const { g } = apMark(ap), was = appraised(ap.n), f = disk.get('.apfail') || {};
+    if (g) { S.lessons[900 + ap.n] = { passed: was ? was.passed : Date.now(), score: Math.max(was ? was.score : 0, g) }; delete f[ap.n]; save(); if (!was) earn(50); } else f[ap.n] = Date.now();
+    disk.set('.apfail', f); return go('apresult/' + ap.n);
+  }
+  const [k, j] = ap.q[ap.i], q = L(k).test[j], opts = mix(q.a.map((t, x) => ({ t, ok: !x }))); let snd = null; leave = () => snd && snd.stop();
+  show(`${back('learn')}<div class="bar" role="img" aria-label="Question ${ap.i + 1} of 10"><i style="width:${(ap.i + 1) * 10}%"></i></div><p class="hand mute" style="font-size:20px;margin:16px 0 4px">Question ${ap.i + 1} of 10</p><h1 style="font-size:30px;line-height:1.14;margin-bottom:20px">${esc(q.q)}</h1>${q.play ? '<button class="btn line" id="hear" style="margin-bottom:14px">Play the notes</button>' : ''}<div class="stack" style="gap:10px">${opts.map((o, x) => `<button class="opt" data-o="${x}">${esc(o.t)}</button>`).join('')}</div>`, { bare: true });
+  on('#hear', () => { if (snd) snd.stop(); snd = playNotes(q.play); });
+  view.querySelectorAll('.opt').forEach(b => on(b, () => { view.querySelectorAll('.opt').forEach(x => { x.disabled = true; }); if (opts[+b.dataset.o].ok) ap.right++; else ap.miss.push(k); ap.i++; keep(); apNext(); }));
+}
 /* the next exercise: what the coach is working on, else the first not yet scored 70, else the lowest best score */
-function nextEx() { const n = Coach.note(S); if (n.id && n.id !== 'none') return Voice.EX.find(e => e.id === n.ex); return Voice.EX.find(e => (S.best[e.id] || 0) < 70) || [...Voice.EX].sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
+function nextEx() { const n = Coach.note(S); if (n.id && n.id !== 'none') return Voice.EX.find(e => e.id === n.ex); const l = Voice.EX.filter(e => e.lv === level()); return l.find(e => (S.best[e.id] || 0) < 70) || l.sort((a, b) => S.best[a.id] - S.best[b.id])[0]; }
 function noMic(e) {
   leave = null; Voice.close(); const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
   show(`${back('practise')}<h1 style="font-size:34px">${denied ? 'The microphone is switched off.' : 'We could not find a microphone.'}</h1><p class="mute" style="margin:12px 0 22px">${denied ? (isIOS ? 'Close MusicMentor completely, open it again and tap Allow when it asks. If it does not ask, open the iPhone Settings app, tap Apps, tap Safari, tap Microphone and choose Ask or Allow.' : 'Allow the microphone for this site in your browser settings, then try again.') : 'Check that no other app or call is using it, then try again.'}</p><button class="btn" data-go="practise">Try again ${ARROW}</button>`, { bare: true });
 }
 
-function result(id, r, blob) {
+function keepTake(id, r) {
+  S.best[id] = Math.max(S.best[id] || 0, r.score); const t = Date.now(); S.takes.push({ t, d: day(), x: id, s: r.score, p: ['pitch', 'steady', 'breath', 'timing'].map(k => r.parts[k] === null ? -1 : r.parts[k]), ...(r.notes.length ? { c: r.notes.map(n => n.c === null ? Coach.NONE : Math.round(Math.max(-2400, Math.min(2400, n.c)))) } : {}) }); if (S.takes.length > 300) S.takes.shift(); save(); return t;
+}
+function result(id, r, blob, pic) {
   screen = 'result'; const again = id === 'free' ? 'free' : 'sing/' + id;
   if (!r.ok) { show(`${back('practise')}<h1 style="font-size:34px;margin-top:10px">We could not hear enough singing.</h1><div class="stack" style="margin:16px 0 24px;gap:10px"><p class="li">Move away from noise, fans and generators.</p><p class="li">Hold the phone about a hand's length from your mouth.</p><p class="li">Sing on "ah" all the way through.</p></div><button class="btn" data-go="${again}">Try again ${ARROW}</button>`, { bare: true }); return; }
   const prev = S.best[id], better = prev !== undefined && r.score > prev, n = S.takes.filter(t => t.d === day()).length; let pts = 0;
   if (n < 5) { earn(5); pts += 5; } if (better) { earn(15); pts += 15; }
-  S.best[id] = Math.max(prev || 0, r.score); const tid = Date.now(); S.takes.push({ t: tid, d: day(), x: id, s: r.score, p: ['pitch', 'steady', 'breath', 'timing'].map(k => r.parts[k] === null ? -1 : r.parts[k]), ...(r.notes.length ? { c: r.notes.map(n => n.c === null ? Coach.NONE : Math.round(Math.max(-2400, Math.min(2400, n.c)))) } : {}) }); if (S.takes.length > 300) S.takes.shift(); save();
+  const tid = keepTake(id, r);
   const lab = v => v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 55 ? 'Fair' : v >= 30 ? 'Weak' : 'Poor', col = v => v >= 75 ? 'mint' : v >= 55 ? 'sun' : 'pink', p = r.parts;
   const head = r.score >= 90 ? ['That was clean.', 'Now do it again.'] : r.score >= 75 ? ['Good take.', 'Fix one thing.'] : r.score >= 55 ? ['Some of it is working.', 'Not all of it.'] : r.score >= 30 ? ['Not there yet.', 'Be patient with it.'] : ['This was out of tune.', 'Slow down and listen first.'];
   const bars = r.notes.length > 1 ? `<div class="box card" style="padding:14px 16px"><h3>Note by note</h3><p class="sm mute" style="margin:2px 0 8px">Middle is in tune. Left is flat, right is sharp.</p>${r.notes.map(n => `<div class="nb"><b>${Voice.solfa(n.s)}</b><span class="tr">${n.c === null ? '' : `<i class="l${n.level}" style="left:${50 + Math.max(-46, Math.min(46, n.c / 150 * 46))}%"></i>`}</span><span class="sm">${n.say}</span></div>`).join('')}</div>` : '';
@@ -446,7 +521,7 @@ function result(id, r, blob) {
   <div class="stack" style="padding-top:16px;gap:14px"><div><h2 style="font-size:30px">${head[0]}</h2><p class="hand" style="font-size:25px;color:var(--orange);line-height:1.1;margin-top:2px">${head[1]}${pts ? ` <span style="color:var(--teal);white-space:nowrap">+${pts} points</span>` : ''}</p></div>
   <div class="three">${r.total > 1 && p.pitch < 55 ? `<div class="pink"><span class="sm">Pitch</span><b>${lab(p.pitch)}</b></div><div class="pink"><span class="sm">In tune</span><b>${r.hits} of ${r.total}</b></div><div class="pink"><span class="sm">Average miss</span><b style="font-size:21px">${r.avg >= 85 ? (r.avg / 100).toFixed(1).replace('.0', '') + (r.avg < 105 ? ' semitone' : ' semitones') : r.avg >= 60 ? 'Over half' : 'Under half'}</b></div>` : `<div class="${col(p.pitch)}"><span class="sm">${r.free ? 'Clean notes' : 'Pitch'}</span><b>${lab(p.pitch)}</b></div><div class="${col(p.steady)}"><span class="sm">Steady</span><b>${lab(p.steady)}</b></div><div class="${col(third[1])}"><span class="sm">${third[0]}</span><b>${lab(third[1])}</b></div>`}</div>
   ${url ? `<audio controls src="${url}" style="width:100%;height:44px" aria-label="Your recording"></audio>` : ''}
-  <p style="font-size:17px;line-height:1.45">${esc(r.verdict)}</p>${bars}${r.good ? `<div class="pt">${TICK}<p>${esc(r.good)}</p></div>` : ''}${r.fix ? `<div class="pt">${BANG}<p>At <b>${r.fix.when}</b>: ${esc(r.fix.text)}</p></div>` : ''}
+  ${pic ? '<div class="box card" style="padding:12px 10px 10px"><canvas id="rv" height="190"></canvas><p class="sm mute" style="padding:4px 6px 0">Your voice against the notes</p></div>' : ''}<p style="font-size:17px;line-height:1.45">${esc(r.verdict)}</p>${bars}${r.vib ? `<p class="sm">${esc(r.vib)}</p>` : ''}${r.good ? `<div class="pt">${TICK}<p>${esc(r.good)}</p></div>` : ''}${r.fix ? `<div class="pt">${BANG}<p>At <b>${r.fix.when}</b>: ${esc(r.fix.text)}</p></div>` : ''}
   <div class="box sun"><p class="hand" style="font-size:23px">Your drill</p><p style="margin:2px 0 12px">${esc(r.drill)}</p><button class="btn" data-go="${r.easier ? 'sing/' + r.easier : again}">${r.easier ? 'Start with ' + exName(r.easier) : 'Sing it again'} ${ARROW}</button>${r.easier ? `<button class="link" data-go="${again}" style="color:var(--ink)">Sing this one again</button>` : ''}</div>
   ${id === 'free' || Coach.note(S).id === 'none' ? '' : coachCard()}
   <button class="link" data-go="${nextEx().id === id || id === 'free' ? 'practise' : 'sing/' + nextEx().id}">${nextEx().id === id || id === 'free' ? 'Choose another exercise' : 'Next: ' + nextEx().title}</button><p class="sm mute" style="text-align:center">${url ? '<span id="kept">Saving your recording…</span>' : ''}</p></div>`, { bare: true });
@@ -454,13 +529,14 @@ function result(id, r, blob) {
 
 /* ---- live graphs ---- */
 function fit(cv) { const h = +cv.getAttribute('height'), w = cv.clientWidth || 320, r = Math.min(devicePixelRatio || 1, 3); cv.style.height = h + 'px'; cv.width = w * r; cv.height = h * r; const c = cv.getContext('2d'); c.scale(r, r); c.lineCap = c.lineJoin = 'round'; return [c, w, h]; }
-function graph(cv, tl, len) {
-  const [c, w, h] = fit(cv), lo = Math.min(...tl.map(n => n.m)) - 2.5, hi = Math.max(...tl.map(n => n.m)) + 2.5, L = 10, x = t => L + t / len * (w - L * 2), y = m => h - 12 - (m - lo) / (hi - lo) * (h - 24), th = Math.min(18, (h - 24) / (hi - lo) * .95);
+/* o.IN: cents that count as in tune. o.flat: names and lengths only, no heights, for singers who read sol-fa. o.mute: no live line */
+function graph(cv, tl, len, o = {}) {
+  const [c, w, h] = fit(cv), lo = Math.min(...tl.map(n => n.m)) - 2.5, hi = Math.max(...tl.map(n => n.m)) + 2.5, L = 10, IN = o.IN || 50, tag = s => s < 0 ? Voice.SOLFA[s + 12] + ',' : Voice.solfa(s), Y = m => o.flat ? h / 2 + 8 : y(m), x = t => L + t / len * (w - L * 2), y = m => h - 12 - (m - lo) / (hi - lo) * (h - 24), th = Math.min(18, (h - 24) / (hi - lo) * .95);
   return (pts, t) => {
-    c.clearRect(0, 0, w, h); c.lineWidth = 1.2; c.strokeStyle = '#DDD0B8'; for (let m = Math.ceil(lo); m <= hi; m++) { c.beginPath(); c.moveTo(4, y(m)); c.lineTo(w - 4, y(m)); if ((m - tl[0].m + 24) % 12 in { 0: 1, 4: 1, 7: 1 }) c.stroke(); }
-    for (const n of tl) { c.strokeStyle = '#EBA72C'; c.lineWidth = th; c.beginPath(); c.moveTo(x(n.at) + th / 2, y(n.m)); c.lineTo(Math.max(x(n.at) + th / 2 + 1, x(n.at + n.len) - th / 2 - 2), y(n.m)); c.stroke(); c.fillStyle = '#1B1712'; c.font = '17px Gochi, cursive'; c.textAlign = 'center'; c.fillText(Voice.solfa(n.s), x(n.at + n.len / 2), y(n.m) - th / 2 - 5); }
+    c.clearRect(0, 0, w, h); c.lineWidth = 1.2; c.strokeStyle = '#DDD0B8'; if (!o.flat) for (let m = Math.ceil(lo); m <= hi; m++) { c.beginPath(); c.moveTo(4, y(m)); c.lineTo(w - 4, y(m)); if ((m - tl[0].m + 24) % 12 in { 0: 1, 4: 1, 7: 1 }) c.stroke(); }
+    for (const [i, n] of tl.entries()) { c.strokeStyle = '#EBA72C'; c.lineWidth = th; c.beginPath(); c.moveTo(x(n.at) + th / 2, Y(n.m)); c.lineTo(Math.max(x(n.at) + th / 2 + 1, x(n.at + n.len) - th / 2 - 2), Y(n.m)); c.stroke(); c.fillStyle = '#1B1712'; c.font = '17px Gochi, cursive'; c.textAlign = 'center'; c.fillText(tag(n.s), x(n.at + n.len / 2), Y(n.m) + (o.flat && i % 2 ? th / 2 + 18 : -th / 2 - 5)); }
     c.lineWidth = 4; let last = null; const oct = Voice.octave(pts, tl);
-    for (const p of pts) { if (!p.f || p.t > len) { last = null; continue; } const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1], dev = (Voice.midi(p.f) - n.m - oct) * 100, q = { x: x(p.t), y: y(Math.max(lo + .3, Math.min(hi - .3, n.m + dev / 100))), dev }; if (last && Math.abs(last.y - q.y) < 40) { c.strokeStyle = Math.abs(dev) > 50 ? '#AE3F10' : '#1F7A73'; c.beginPath(); c.moveTo(last.x, last.y); c.lineTo(q.x, q.y); c.stroke(); } last = q; }
+    if (!o.mute) for (const p of pts) { if (!p.f || p.t > len) { last = null; continue; } const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1], dev = (Voice.midi(p.f) - n.m - oct) * 100, q = { x: x(p.t), y: y(Math.max(lo + .3, Math.min(hi - .3, n.m + dev / 100))), dev }; if (last && Math.abs(last.y - q.y) < 40) { c.strokeStyle = Math.abs(dev) > IN ? '#AE3F10' : '#1F7A73'; c.beginPath(); c.moveTo(last.x, last.y); c.lineTo(q.x, q.y); c.stroke(); } last = q; }
     if (t !== null) { c.strokeStyle = '#1B1712'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x(t), 4); c.lineTo(x(t), h - 4); c.stroke(); }
   };
 }
