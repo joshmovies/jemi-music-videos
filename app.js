@@ -52,13 +52,32 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfor
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 let prompt0 = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt0 = e; });
 
-/* a repeating calendar event, so the phone itself reminds the singer */
-function calendar() {
-  const [h, m] = S.time.split(':'), d = day().replace(/-/g, ''), z = n => String(n).padStart(2, '0');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JEMI//MusicMentor//EN', 'BEGIN:VEVENT', 'UID:musicmentor-daily@joshuaediale.com', 'DTSTAMP:' + now().toISOString().replace(/[-:]|\.\d+/g, ''), `DTSTART:${d}T${z(h)}${z(m)}00`, 'DURATION:PT15M', 'RRULE:FREQ=DAILY', 'SUMMARY:MusicMentor: sing a little', 'DESCRIPTION:Your lesson and practice are ready. Open MusicMentor.', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:Sing a little', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const f = new File([ics], 'musicmentor.ics', { type: 'text/calendar' });
-  if (isIOS && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(() => { }); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = 'musicmentor.ics'; a.click();
+/* opens Google Calendar with a daily event already filled in; no file is downloaded */
+function calendarLink() {
+  const [h, m] = S.time.split(':').map(Number), z = n => String(n).padStart(2, '0'), d = day().replace(/-/g, ''), e = Math.min(h * 60 + m + 15, 1439);
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (x) { }
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('MusicMentor: sing a little') + `&dates=${d}T${z(h)}${z(m)}00/${d}T${z(Math.floor(e / 60))}${z(e % 60)}00` + (tz ? '&ctz=' + encodeURIComponent(tz) : '') + '&recur=RRULE:FREQ%3DDAILY&details=' + encodeURIComponent('Your lesson and practice are ready. Open MusicMentor.');
+}
+
+/* ---- progress code: carries a singer's progress to a new phone or a new web address ---- */
+function makeCode() {
+  const by = {}; S.log.forEach(l => { by[l.d] = (by[l.d] || 0) + l.p; });
+  const o = { n: S.name, f: S.face, t: S.time, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.d, t.x, t.s]), g: by };
+  return 'MM1.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
+}
+function readCode(c) {
+  const m = c.replace(/\s+/g, '').match(/MM1\.([A-Za-z0-9+/=]+)/); if (!m) return null;
+  try {
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), x => x.charCodeAt(0)))), isD = d => /^\d{4}-\d\d-\d\d$/.test(d), num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, n = fresh(), ids = ['free', ...Voice.EX.map(e => e.id)];
+    n.name = String(o.n || '').slice(0, 20); if (!n.name) return null;
+    if (FACES.includes(o.f)) n.face = o.f; if (/^\d\d:\d\d$/.test(o.t)) n.time = o.t;
+    if (o.r && num(o.r.lo, 24, 96) && num(o.r.hi, 24, 96) && o.r.hi > o.r.lo) n.range = { lo: o.r.lo, hi: o.r.hi, ...(o.r.est ? { est: 1 } : {}) };
+    LESSONS.forEach((_, i) => { const l = o.l && o.l[i]; if (l && num(l.passed, 1, Date.now() + 864e5)) n.lessons[i] = { passed: l.passed, score: num(l.score, 0, 3) ? l.score : 2 }; });
+    ids.forEach(i => { if (o.b && num(o.b[i], 0, 100)) n.best[i] = o.b[i]; });
+    (Array.isArray(o.k) ? o.k : []).forEach(([d, x, s]) => { if (isD(d) && ids.includes(x) && num(s, 0, 100)) n.takes.push({ d, x, s }); });
+    Object.keys(o.g || {}).filter(d => isD(d) && num(o.g[d], 0, 1000)).sort().forEach(d => n.log.push({ d, p: o.g[d], why: 'moved' }));
+    return n;
+  } catch (e) { return null; }
 }
 
 const Screens = {
@@ -66,7 +85,7 @@ const Screens = {
     const inst = !installed() && isIOS ? `<div class="box card sm" style="margin-top:14px"><b>On iPhone, do this first.</b> Tap the Share button in Safari, choose <b>Add to Home Screen</b>, then open MusicMentor from there. Progress made in Safari does not move across.</div>` : '';
     show(`<div class="hero"><p class="hand" style="position:absolute;left:24px;top:calc(env(safe-area-inset-top) + 10px);font-size:24px;line-height:1.05;transform:rotate(-6deg)">Music<br>Mentor</p><img src="art/hero.webp" width="1170" height="1320" alt="A singer in a yellow headwrap singing into a microphone"></div>
     <h1 style="font-size:46px;margin-top:14px">Sing a little,</h1><p class="hand" style="font-size:37px;line-height:1.05;color:var(--orange);transform:rotate(-2deg);transform-origin:left">every single day.</p>
-    <p class="mute" style="margin-top:12px">A short lesson, a quick test and honest feedback on your voice.</p>${inst}<button class="btn" data-go="setup" style="margin-top:16px">Let's sing ${ARROW}</button>`, { bare: true });
+    <p class="mute" style="margin-top:12px">A short lesson, a quick test and honest feedback on your voice.</p>${inst}<button class="btn" data-go="setup" style="margin-top:16px">Let's sing ${ARROW}</button><button class="link" data-go="restore">I have a progress code</button>`, { bare: true });
   },
   setup() {
     const first = !S.name;
@@ -75,17 +94,25 @@ const Screens = {
     <div><label id="fl">Pick a face</label><div class="faces" role="group" aria-labelledby="fl">${FACES.map((f, i) => `<button data-f="${f}" aria-label="Face ${i + 1}" aria-pressed="${f === S.face}"><img src="art/av_${f}.webp" width="300" height="300" alt=""></button>`).join('')}</div></div>
     <div><label for="tm">What time should your lesson open?</label><input id="tm" type="time" value="${S.time}"><p class="sm mute" style="margin-top:7px">Pick a time you can keep. A new lesson opens the day after you pass the last one.</p></div>
     <button class="btn" id="ok">${first ? 'Next' : 'Save'} ${ARROW}</button>
-    ${first ? '' : `<div><button class="link" data-go="remind">Set a daily reminder</button><button class="link" data-go="range">Check my range again</button><button class="link" id="wipe" style="color:var(--rust)">Delete everything on this phone</button></div>`}</div>`, { bare: true });
+    ${first ? '' : `<div><button class="link" data-go="remind">Set a daily reminder</button><button class="link" data-go="backup">Save or move my progress</button><button class="link" data-go="range">Check my range again</button><button class="link" id="wipe" style="color:var(--rust)">Delete everything on this phone</button></div>`}</div>`, { bare: true });
     view.querySelectorAll('[data-f]').forEach(b => on(b, () => { S.face = b.dataset.f; view.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
     on('#ok', () => { const n = $('#nm').value.trim(); if (!n) { toast('Type your first name'); $('#nm').focus(); return; } S.name = n; S.time = $('#tm').value || '19:00'; save(); go(first ? 'remind' : 'progress'); });
     on('#wipe', () => { if (confirm('Delete your lessons, scores and points from this phone? This cannot be undone.')) { S = fresh(); try { localStorage.removeItem(KEY); } catch (e) { } go('welcome'); } });
   },
+  backup() {
+    const c = makeCode();
+    show(`${back('setup')}<h1 style="font-size:36px">Keep your progress.</h1><p class="mute" style="margin:12px 0 16px">This code holds your lessons, scores, points and range. Send it to yourself on WhatsApp. Paste it into MusicMentor on a new phone and you carry on from where you stopped.</p><label for="cd">Your progress code</label><textarea id="cd" readonly>${c}</textarea><button class="btn" id="cp" style="margin-top:14px">Copy my code ${ARROW}</button><button class="link" data-go="restore">Paste a code instead</button><p class="sm mute" style="text-align:center">Your recordings are not in it. Make a new code each time you want to save.</p>`, { bare: true });
+    on('#cp', async () => { const t = $('#cd'); try { await navigator.clipboard.writeText(c); } catch (e) { t.focus(); t.setSelectionRange(0, c.length); if (!document.execCommand('copy')) return toast('Press and hold the code, then tap Copy'); } toast('Copied. Now send it to yourself.'); });
+  },
+  restore() {
+    show(`${back(S.name ? 'backup' : 'welcome')}<h1 style="font-size:36px">Bring your progress back.</h1><p class="mute" style="margin:12px 0 16px">Paste the code you saved. It starts with MM1.</p><label for="cd">Progress code</label><textarea id="cd" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button class="btn" id="rs" style="margin-top:14px">Restore ${ARROW}</button>`, { bare: true });
+    on('#rs', () => { const n = readCode($('#cd').value); if (!n) return toast('That code is not complete. Copy all of it and try again.'); if (S.log.length && !confirm('Replace the progress on this phone with the one in the code?')) return; S = n; save(); go('today'); toast('Welcome back, ' + n.name + '.'); });
+  },
   remind() {
     const [h, m] = S.time.split(':').map(Number);
-    show(`<div class="hero" style="background:var(--deep);color:var(--cream)"><div style="padding:18px 26px 0;height:min(46vh,390px);display:flex;flex-direction:column"><p class="hand" style="font-size:23px;line-height:1.05;transform:rotate(-4deg);transform-origin:left">Same time.<br>Every day.</p><p style="font:18px var(--serif);margin-top:10px;line-height:1.2">Your lesson opens at</p><p class="big" style="font-size:72px;margin-top:8px">${(h % 12 || 12) + ':' + String(m).padStart(2, '0')}<span style="font-size:26px;letter-spacing:0"> ${h < 12 ? 'am' : 'pm'}</span></p></div><img src="art/night.webp" alt="" style="position:absolute;left:0;right:0;bottom:0;width:100%;max-height:none"></div>
-    <h2 style="font-size:32px;text-align:center;margin-top:24px">Don't let your lesson pass you by.</h2><p class="mute" style="text-align:center;margin:10px 0 20px">Put it in your phone's calendar and it will ring you every day.</p>
-    <button class="btn" id="cal">Add daily reminder ${ARROW}</button><button class="link" data-go="${S.range ? 'today' : 'range'}">${S.range ? 'Go to Today' : 'Next: find your range'}</button>`, { bare: true });
-    on('#cal', calendar);
+    show(`<div class="hero" style="background:var(--deep);color:var(--cream)"><div style="padding:18px 26px 0;height:min(42vh,370px);display:flex;flex-direction:column"><p class="hand" style="font-size:23px;line-height:1.05;transform:rotate(-4deg);transform-origin:left">Same time.<br>Every day.</p><p style="font:18px var(--serif);margin-top:10px;line-height:1.2">Your lesson opens at</p><p class="big" style="font-size:72px;margin-top:8px">${(h % 12 || 12) + ':' + String(m).padStart(2, '0')}<span style="font-size:26px;letter-spacing:0"> ${h < 12 ? 'am' : 'pm'}</span></p></div><img src="art/night.webp" alt="" style="position:absolute;left:0;right:0;bottom:0;width:100%;max-height:none"></div>
+    <h2 style="font-size:30px;margin-top:20px">Set an alarm to sing.</h2><div style="margin:8px 0 14px">${[isIOS ? 'Open the <strong>Clock</strong> app and tap <strong>Alarms</strong>.' : 'Open the clock app on your phone.', `Tap <strong>+</strong> and set it for <strong>${clock(S.time)}</strong>.`, isIOS ? 'Tap <strong>Repeat</strong> and choose every day.' : 'Set it to repeat every day.', 'Name it <strong>Sing a little</strong> and save.'].map((t, i) => `<p class="step"><b>${i + 1}</b><span style="padding-top:3px">${t}</span></p>`).join('')}</div>
+    <button class="btn" data-go="${S.range ? 'today' : 'range'}">${S.range ? 'Done' : 'Next: find your range'} ${ARROW}</button><a class="link" href="${calendarLink()}" target="_blank" rel="noopener">Or add it to Google Calendar</a>`, { bare: true });
   },
   today() {
     const i = cur(), a = active(), m = monday(), st = streak(), t = day(), fin = i >= LESSONS.length, open = !fin && isOpen(i), hr = now().getHours();
