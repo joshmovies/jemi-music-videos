@@ -28,7 +28,7 @@ const stop_ = code => { const e = new Error(code); e.say = code; throw e; };
 function doGet() { return out_({ ok: true, app: 'MusicMentor' }); }
 function doPost(e) {
   try {
-    const raw = e && e.postData && e.postData.contents || ''; if (!raw || raw.length > 60000) stop_('bad');
+    const raw = e && e.postData && e.postData.contents || ''; if (!raw || raw.length > 900000) stop_('bad');
     let q; try { q = JSON.parse(raw); } catch (x) { stop_('bad'); }
     if (!q || !Object.prototype.hasOwnProperty.call(ACTIONS, q.a)) stop_('bad');
     return out_({ ok: true, ...ACTIONS[q.a](q) });

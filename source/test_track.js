@@ -1,0 +1,10 @@
+/* pretend backing tracks: chords in a known key, tuned up or down. Then singers over them */
+const T = require('../track.js'), SR = 22050; let bad = 0; const ok = (n, c, x) => { console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : JSON.stringify(x)); if (!c) bad++; };
+const CH = { major: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14], [0, 4, 7]], minor: [[0, 3, 7], [5, 8, 12], [7, 10, 14], [0, 3, 7], [8, 12, 15], [5, 8, 12], [7, 11, 14], [0, 3, 7]] };
+function song(t, mode, cents) { const d = new Float32Array(SR * 24), len = SR * 1.5; for (let b = 0; b < 16; b++) CH[mode][b % 8].concat(CH[mode][b % 8][0] - 12).forEach(s => { const f = 440 * 2 ** ((57 + t + s + cents / 100 - 69 + 3) / 12); for (let i = 0; i < len; i++) { const e = Math.exp(-i / SR * 1.2); for (let h = 1; h < 5; h++) d[b * len + i] += e * Math.sin(2 * Math.PI * f * h * i / SR) * .1 / h; } }); for (let i = 0; i < d.length; i++) d[i] += (Math.random() - .5) * .02; return d; }
+let right = 0, tune = 0, n = 0; const same = (k, t, m) => T.SCALE[k.mode].map(x => (x + k.t) % 12).sort().join() === T.SCALE[m].map(x => (x + t) % 12).sort().join();
+for (let t = 0; t < 12; t++) for (const m of ['major', 'minor']) { const c = [-30, 0, 25][t % 3], k = T.read(song(t, m, c), SR); n++; if (same(k, t % 12, m)) right++; if (Math.abs(k.off - c) < 6) tune++; }
+ok(`key found ${right} of ${n}`, right >= n - 1); ok(`tuning found ${tune} of ${n}`, tune === n);
+const k = T.read(song(7, 'major', 0), SR), S = [67, 69, 71, 72, 74, 76, 78, 79].map(m => [m, .6]); let f = T.fit(k, S); ok('in tune, in key', Math.abs(f.lean) < 6 && f.inKey > .95, [k, f]); f = T.fit(k, S.map(([m, l]) => [m - .4, l])); ok('40 cents under the track', Math.abs(f.lean + 40) < 6 && f.inKey > .95, f); f = T.fit(k, S.map(([m, l], i) => [m + (i % 2), l])); ok('notes outside the key noticed', f.inKey < .8, f);
+ok('silence and noise make no claim', T.read(new Float32Array(SR * 20), SR) === null && !(T.read(Float32Array.from({ length: SR * 20 }, () => Math.random() - .5), SR) || {}).sure);
+console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);

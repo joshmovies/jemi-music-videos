@@ -65,7 +65,9 @@ const Voice = (() => {
     return { end: Math.max(...notes.map(n => n.at + n.len)) + 0.15, stop() { os.forEach(o => { try { o.stop(); } catch (e) { } }); } };
   }
 
-  async function open() {
+  /* given: a camera and microphone picture already opened together, because an iPhone goes quiet if they are opened one after the other */
+  async function open(given) {
+    if (given) { close(); session('play-and-record'); stream = given; const c = audio(); await c.resume(); src = c.createMediaStreamSource(new MediaStream(given.getAudioTracks())); an = c.createAnalyser(); an.fftSize = 2048; buf = new Float32Array(2048); src.connect(an); return; }
     close();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nomic');
     session('play-and-record');
@@ -83,7 +85,7 @@ const Voice = (() => {
   function startRec() {
     chunks = []; rec = null;
     if (!window.MediaRecorder) return;
-    try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 96000 }); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } catch (e) { rec = null; }
+    try { rec = new MediaRecorder(new MediaStream(stream.getAudioTracks()), { audioBitsPerSecond: 96000 }); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } catch (e) { rec = null; }
   }
   const stopRec = () => new Promise(ok => {
     if (!rec || rec.state === 'inactive') return ok(null);
@@ -314,7 +316,7 @@ const Voice = (() => {
     else if (moved) { fix = { when: at(segs[Math.round(segs.length * .75)][0].t), text: `Your key ${drift < 0 ? 'sank' : 'climbed'} as you sang. By the end you were ${Math.abs(drift) >= 115 ? 'about ' + (Math.abs(drift) / 100).toFixed(1) + ' semitones' : Math.abs(drift) >= 85 ? 'about a semitone' : Math.abs(drift) >= 62 ? 'more than half a semitone' : 'about half a semitone'} ${drift < 0 ? 'below' : 'above'} where you started.` }; drill = 'Play the first doh, sing the verse with no music, then play that doh again. Check how far you moved.'; }
     else if (bad.wobble > 30) { fix = { when: at(bad.t), text: 'This note was not steady. Let the air flow evenly and keep your neck loose.' }; drill = 'Do that line on a lip trill 3 times. Then sing the words.'; }
     else if (parts.pitch < 65) fix = { when: at([...seg].sort((a, b) => Math.abs(b.c) - Math.abs(a.c))[0].t), text: 'This note sat between two notes. Sing the line slowly and aim for the middle of each one.' };
-    return { ok: true, score: Math.round(centre * (0.6 + 0.3 * steady / 100 + 0.1 * parts.breath / 100) * (lv > 1 && moved ? 1 - 0.3 * clamp((Math.abs(drift) - 40) / 65, 0.3, 1) : 1)), parts, free: true, drift: moved ? Math.round(drift) : 0, easier: '', notes: [],
+    return { ok: true, score: Math.round(centre * (0.6 + 0.3 * steady / 100 + 0.1 * parts.breath / 100) * (lv > 1 && moved ? 1 - 0.3 * clamp((Math.abs(drift) - 40) / 65, 0.3, 1) : 1)), parts, free: true, drift: moved ? Math.round(drift) : 0, easier: '', notes: [], held: seg.map(s => [s.m, s.len]),
       verdict: (() => { const k = seg.filter(s => Math.abs(s.c) <= 18).length, n = seg.length, sh = seg.filter(s => s.wobble > 35).length; return `${moved && (long || lv === 1) ? `Your key ${drift < 0 ? 'sank' : 'climbed'} between the start and the end. ${lv === 1 ? 'We only mention it at Beginner level. ' : 'That took marks off. '}` : ''}${k < n / 2 ? 'Only ' + k : k} of the ${n} notes you held ${k === 1 ? 'was' : 'were'} clean. ${n - k ? `The other ${n - k} sat between two notes, which sounds out of tune whatever the song is.` : ''}${sh ? ` ${sh} ${sh === 1 ? 'was' : 'were'} shaky.` : ''} We don't know your tune, so we can't tell if a clean note was the wrong one.`; })(),
       good: `Your longest phrase was ${best.toFixed(1)} seconds on one breath.${parts.steady >= 80 && centre >= 60 ? ' Your held notes were steady.' : ''}`, fix, drill, longest: best };
   }
