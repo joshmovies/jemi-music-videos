@@ -92,8 +92,8 @@ const ACTIONS = {
     const text = ai_(key, f); if (!text) return {}; c.put(k, text, 21600); return { id: f.id, why: f.why, text };
   },
   out: q => { who_(q); return locked_(() => { const sh = tab_('Sign-ins'), h = hash_(q.key), r = row_(sh, h); if (r) sh.deleteRow(r); CacheService.getScriptCache().remove('k' + h); return {}; }); },
-  /* removes the singer's row, sign-ins and phones */
-  erase: q => { const m = who_(q); return locked_(() => { for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1], ['Winners', 4]]) { const sh = tab_(n), r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } return {}; }); }
+  /* removes everything with the singer's email on it, except the record of a payment. A session still to come is cancelled and Joshua is told */
+  erase: q => { const m = who_(q); return locked_(() => { const lost = gone_(m); for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1], ['Winners', 4], ['Bookings', 4], ['Waiting list', 3], ['Access', 0], ['Challenge', 1]]) { const sh = tab_(n); if (!sh) continue; const r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } CacheService.getScriptCache().removeAll(['board', 'proof']); lost.forEach(tell_); return {}; }); }
 };
 
 /* ---- the sheet ---- */

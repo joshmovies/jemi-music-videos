@@ -8,15 +8,15 @@
    204 = 18, 205 = 29 and 30. Singing strand: 51 = S7 to S10, 52 = S22 and S24, 206 = S20, 207 = S53 and S54, 208 = S51. */
 'use strict';
 const LEVELS = [null,
-  { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
+  { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 53, 3, 4, 54, 5, 6, 7, 55, 8, 9, 10, 11, 12, 13, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
   { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 102, 103, 104, 105, 106, 107, 108], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
-  { name: 'Advanced', limit: 'a quarter of a semitone', path: [201, 202, 203, 204, 205, 206, 207, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
+  { name: 'Advanced', limit: 'less than a third of a semitone', path: [201, 202, 203, 204, 205, 206, 207, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
 const MORE = {
   51: { title: 'Breathing for singing', mins: 3, body: [
     ['Put one hand on your belly and one on your chest, then breathe in. Which hand moved first? If your chest and shoulders went up, that is clavicular breathing. It is shallow, and it makes your neck tight.'],
     ['Now breathe in slowly through your mouth as if you are about to yawn. Let your belly and lower ribs open while your shoulders stay down. That is the breath you want.'],
     ['Next is control. When you sing, don\'t let your ribs fall in at once. Keep them open and let the air go out evenly until the phrase is over.'],
-    ['One warning. Singing should never hurt. If your throat hurts or your voice goes hoarse, stop and rest it.']],
+    ['One warning. Singing should never hurt. If your throat hurts or your voice goes hoarse, stop and rest it. If it keeps hurting, or you stay hoarse for more than 3 weeks, get your throat checked.']],
     points: ['Breathe low, with your shoulders still.', 'Make the breath quiet. A noisy breath usually means a tight throat.', 'Let the air go evenly to the end of the phrase.'],
     sing: 'Breathe before the line starts, not when it starts.', home: 'Sing 5 short notes on one pitch, with a quick silent breath after each one. Were your shoulders still?',
     test: [
@@ -34,6 +34,42 @@ const MORE = {
       { q: 'Your line is below the yellow bar. What are you?', a: ['Flat', 'Sharp', 'Too loud'], why: 'Below the note is flat. Above it is sharp.' },
       { q: 'You are close to the note but not on it. What is the best move?', a: ['Slide slowly until it matches', 'Sing louder', 'Jump to another note'], why: 'A slow slide lets your ear find the exact place.' },
       { q: 'Listen. Is the second note higher, lower or the same?', play: [64, 60], a: ['Lower', 'Higher', 'The same'], why: 'It dropped from me down to doh.' }] },
+  53: { title: 'Warm up before you sing', mins: 3, body: [
+    ['Would you jump out of bed and run 100 metres? Your voice is made of muscle too. A warm-up takes it from resting to working without a shock.'],
+    ['Start with your body. Roll your shoulders, turn your head slowly from side to side and rub the muscles in front of your ears.'],
+    ['Then make easy sounds with your mouth nearly closed: a lip trill, a hum, or singing through a straw. Voice teachers call these semi-occluded sounds. They let the vocal folds move with less force.'],
+    ['After that, small tunes in the middle of your voice. Go up by 1 semitone each time, and only then to your higher notes.', [57, 59, 61, 59, 57, 58, 60, 62, 60, 58], 'Hear it climb'],
+    ['4 or 5 minutes is enough on an ordinary day. The warm-up in Practise takes you through all of it.']],
+    points: ['Body first, then easy sounds, then small tunes.', 'A lip trill, a hum and a straw let your voice work with less force.', 'Start in the middle of your voice and climb by semitones.'],
+    sing: 'Never let your first note of the day be your highest one.', home: 'Do the warm-up in Practise, then sing a verse. Tomorrow, sing the same verse cold. What is different?',
+    test: [
+      { q: 'What do you do first in a warm-up?', a: ['Loosen your body', 'Sing your highest note', 'Sing a full song loudly'], why: 'A tight neck and jaw make a tight sound, so free them first.' },
+      { q: 'Which of these is a semi-occluded sound?', a: ['A lip trill', 'A shout', 'A wide open "ah"'], why: 'Your mouth is nearly closed, so the folds meet with less force.' },
+      { q: 'Listen. How far does the little tune climb the second time?', play: [57, 59, 61, 59, 57, 58, 60, 62, 60, 58], a: ['1 semitone', 'An octave', 'It does not move'], why: 'It started again from the very next key.' }] },
+  54: { title: 'Look after your voice', mins: 3, body: [
+    ['A guitarist can buy new strings. You can\'t. Your voice is inside you, so the way you live gets into the way you sing.'],
+    ['Water works slowly. The water you drink does not touch your vocal folds. It has to go round your body first, so drink through the day and not only 5 minutes before you sing.'],
+    ['Rest it between long sessions. If you led praise in the morning and you have rehearsal in the evening, talk less in the afternoon.'],
+    ['Smoke dries and irritates your throat, and that includes other people\'s cigarettes and generator fumes. In harmattan the air is dry too, so drink more water.'],
+    ['Does very peppery food give you heartburn? The acid can climb to your throat and make it sore. Then eat it early, and not just before you lie down.']],
+    points: ['Drink water through the whole day.', 'Rest your voice between long sessions.', 'Keep away from smoke, and watch any food that gives you heartburn.'],
+    sing: 'Talk softly before you sing. Shouting over loud speakers uses up the voice you came to sing with.', home: 'Count how many cups of water you drink today. Was most of it before evening?',
+    test: [
+      { q: 'You sing at 6pm. When should you start drinking water?', a: ['From the morning', '5 minutes before', 'Only when you finish'], why: 'It goes round your body before it reaches the throat, and that takes time.' },
+      { q: 'You have 2 rehearsals in 1 day. What do you do between them?', a: ['Talk less and rest your voice', 'Practise your high notes', 'Whisper all afternoon'], why: 'The rest is what gets you through the second one.' },
+      { q: 'Why can heartburn trouble a singer?', a: ['Acid can climb to the throat', 'It makes you sing sharp', 'It makes your ears weak'], why: 'Stomach acid irritates the throat, and the voice sits right there.' }] },
+  55: { title: 'When your voice is hoarse', mins: 3, body: [
+    ['You wake up on Sunday and your voice is rough. What do you do? Many singers drink something hot, clear their throat ten times and sing anyway. That is how a small problem gets bigger.'],
+    ['Hoarse means the vocal folds are not closing cleanly, often because they are swollen. If you keep singing on them, they stay swollen.'],
+    ['So rest. Talk little and talk softly. Don\'t whisper, because whispering strains the voice too. Drink water, and swallow when you want to clear your throat.'],
+    ['When it comes back, start with hums and lip trills for a day or 2 before you sing full songs.'],
+    ['Get your throat checked if you have been hoarse for more than 3 weeks. Go at once if it hurts to talk or swallow, if you are coughing blood, if it is hard to breathe, if you feel a lump in your neck, or if your voice has gone completely for more than a few days.']],
+    points: ['A hoarse voice needs rest, not effort.', 'Don\'t whisper and don\'t keep clearing your throat.', 'Hoarse for more than 3 weeks? Get your throat checked.'],
+    sing: 'It is better to miss 1 Sunday than to sing hoarse for 3 months.', home: 'Who could take your place if you woke up hoarse on the day? Teach that person 1 of your songs.',
+    test: [
+      { q: 'You are hoarse on the morning you should sing. What is best?', a: ['Rest and let somebody else sing', 'Whisper until it comes back', 'Sing louder to open it up'], why: 'The folds are likely swollen. Singing on them keeps them that way.' },
+      { q: 'Why is whispering not a rest?', a: ['It strains the voice too', 'It makes you flat', 'It uses no breath'], why: 'Soft, normal talking is easier on the voice than a whisper.' },
+      { q: 'How long can you be hoarse before you must get it checked?', a: ['3 weeks at most', '6 months', '1 year'], why: 'After 3 weeks, somebody should look at your throat. If it hurts, go sooner.' }] },
   101: { title: 'What is an interval?', mins: 5, video: 'L17', body: [
     ['An interval is the distance between 2 notes. To name it, count every step from the first note to the last, and count both ends.'],
     ['Doh to me is doh, ray, me. That is 3 names, so it is a 3rd.', [60, 64], 'Hear a 3rd'],

@@ -8,7 +8,7 @@ module.exports = function make() {
     getLastRow() { return this.d.length; } getMaxRows() { return 1000; }
     getRange(r, c, h = 1, w = 1) { const s = this, me = { setNumberFormat: () => me, setFontWeight: () => me, setWrapStrategy: () => me,
       getValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (s.d[r - 1 + i] || [])[c - 1 + j] ?? '')), getValue: () => me.getValues()[0][0],
-      setValues: v => { if (v.length !== h || v.some(x => x.length !== w)) throw new Error('size'); v.forEach((x, i) => { while (s.d.length < r + i) s.d.push([]); x.forEach((y, j) => { if (String(y).length > 50000) throw new Error('cell'); s.d[r - 1 + i][c - 1 + j] = y; }); }); return me; }, setValue: v => me.setValues([[v]]) }; return me; }
+      setValues: v => { if (v.length !== h || v.some(x => x.length !== w)) throw new Error('size'); v.forEach((x, i) => { while (s.d.length < r + i) s.d.push([]); x.forEach((y, j) => { if (String(y).length > 50000) throw new Error('cell'); s.d[r - 1 + i][c - 1 + j] = y; }); }); return me; }, setValue: v => me.setValues([[v]]), clearContent: () => me.setValues(Array.from({ length: h }, () => Array(w).fill(''))) }; return me; }
     appendRow(r) { this.d.push([...r]); } deleteRow(r) { this.d.splice(r - 1, 1); } setFrozenRows() { } setColumnWidth() { }
   }
   class Book { constructor(id) { this.id = id; this.s = [new Sheet('Sheet1')]; } getId() { return this.id; } getUrl() { return 'fake://' + this.id; } getSheetByName(n) { return this.s.find(x => x.n === n) || null; } insertSheet(n) { const s = new Sheet(n); this.s.push(s); return s; } deleteSheet(s) { this.s = this.s.filter(x => x !== s); } }
@@ -16,7 +16,7 @@ module.exports = function make() {
   const realNow = Date.now.bind(Date); D.now = () => realNow() + clock;
   const ctx = { console: { log() { }, warn() { }, error: m => (api.errors.push(String(m))) }, Date: D, JSON, Math, BigInt,
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); }, setProperties: o => Object.assign(props, o), getKeys: () => Object.keys(props), deleteProperty: k => { delete props[k]; } }) },
-    CacheService: { getScriptCache: () => ({ get: k => cache[k] && cache[k].x > D.now() ? cache[k].v : null, put: (k, v, s) => { if (k.length > 250) throw new Error('key'); cache[k] = { v, x: D.now() + s * 1000 }; }, remove: k => { delete cache[k]; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache[k] && cache[k].x > D.now() ? cache[k].v : null, put: (k, v, s) => { if (k.length > 250) throw new Error('key'); cache[k] = { v, x: D.now() + s * 1000 }; }, remove: k => { delete cache[k]; }, removeAll: l => l.forEach(k => { delete cache[k]; }) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() { } }) },
     SpreadsheetApp: { create: n => books[n] = new Book(n), openById: id => books[id], flush() { }, WrapStrategy: {} },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() { } }) }) }) },

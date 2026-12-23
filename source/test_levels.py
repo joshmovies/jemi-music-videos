@@ -62,7 +62,7 @@ try:
     # curriculum videos: 14 to 16 in Beginner, 17 and 18 on top of reading lessons
     go(s,'lesson/101'); ok('video sits on top of the text',s.locator('video[src="video/L17.mp4"]').count()==1 and s.locator('[data-h]').count()==2); go(s,'lesson/204'); ok('18 too',s.locator('video[src="video/L18.mp4"]').count()==1)
     go(s,'learn/1'); ok('new video lessons show and the level stays','Time signatures made simple' in txt(s) and s.evaluate("[level(),lvl(13),no(13),isOpen(15)].join()")=='3,1,14,true',txt(s))
-    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52]})); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'today'); ok('15 waits a day','Lesson 15' in txt(n) and 'Opens tomorrow' in txt(n),txt(n)); go(n,'lesson/13'); sh(n,'l14')
+    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52,53,54,55]})); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'today'); ok('15 waits a day','Lesson 15' in txt(n) and 'Opens tomorrow' in txt(n),txt(n)); go(n,'lesson/13'); sh(n,'l14')
     # nothing is lost through the online copy or the progress code
     ok('survives the online copy',s.evaluate("Coach.level(State.merge(S,State.clean(JSON.parse(JSON.stringify(S)))))")==3); ok('survives the progress code',s.evaluate("Coach.level(readCode(makeCode()))")==3)
     ok('no page errors',not [e for e in errs],errs)

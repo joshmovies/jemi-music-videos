@@ -47,12 +47,27 @@ const Voice = (() => {
   }
   const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { } };
 
-  /* plays [{m, at, len, v}], times in seconds, v = volume (1 if left out). Returns {end, stop} */
-  function play(notes) {
-    session('playback');
-    const c = audio(), out = c.createGain(), t0 = c.currentTime + 0.12, os = [];
+  /* ---- real voices. Each file holds one singer's "ah" on every semitone, 2.5 s a note, with a middle part that loops for as long as a note lasts (source/build_voice.py).
+     Made from VocalSet by Wilkins, Seetharaman, Wahl and Pardo, 2018, CC BY 4.0. Until a file has loaded, or for a note outside both voices, the plain tone is used */
+  const BANK = { him: { lo: 40, hi: 67 }, her: { lo: 53, hi: 79 } }, SLOT = 2.5, L0 = .35, L1 = 1.95; let want = 'auto', low = false;
+  const load = w => BANK[w].got = BANK[w].got || fetch('voice/' + w + '-1.mp3').then(r => { if (!r.ok) throw new Error('voice'); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const o = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100), p = o.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(no); })).then(b => { const d = b.getChannelData(0); let i = 0; while (i < 9000 && Math.abs(d[i]) < .01) i++; BANK[w].off = Math.max(0, i / b.sampleRate - .005); BANK[w].buf = b; }).catch(() => { BANK[w].got = null; });
+  /* which: auto, him, her or tone. isLow: this singer's own voice is a low one, so auto picks the man */
+  const voices = (which, isLow) => { want = which || 'auto'; low = !!isLow; return want === 'tone' ? Promise.resolve() : Promise.all(['him', 'her'].map(load)); };
+  const fits = (w, m) => BANK[w].buf && m >= BANK[w].lo && m <= BANK[w].hi;
+  function singer(notes) { if (want === 'tone') return ''; const a = want === 'auto' ? (low ? 'him' : 'her') : want, b = a === 'him' ? 'her' : 'him'; return [a, b].find(w => notes.every(n => fits(w, n.m))) || [a, b].find(w => notes.some(n => fits(w, n.m))) || ''; }
+
+  /* plays [{m, at, len, v, who}], times in seconds, v = volume (1 if left out), who = him or her for one note. keep: the microphone is on, so leave the phone's sound mode alone. Returns {end, stop} */
+  function play(notes, keep) {
+    if (!keep) session('playback');
+    const c = audio(), out = c.createGain(), t0 = c.currentTime + 0.12, os = [], all = singer(notes);
     out.gain.value = 0.55; out.connect(c.destination);
     for (const n of notes) {
+      const w = want === 'tone' ? '' : n.who && fits(n.who, n.m) ? n.who : n.who && fits(n.who === 'him' ? 'her' : 'him', n.m) ? (n.who === 'him' ? 'her' : 'him') : all && fits(all, n.m) ? all : '';
+      if (w) {
+        const o = c.createBufferSource(), g = c.createGain(), t = t0 + n.at, r = Math.round(n.m), at = BANK[w].off + (r - BANK[w].lo) * SLOT, v = 1.5 * (n.v || 1), end = t + n.len;
+        o.buffer = BANK[w].buf; o.loop = true; o.loopStart = at + L0; o.loopEnd = at + L1; if (n.m !== r) o.playbackRate.value = Math.pow(2, (n.m - r) / 12);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .015); g.gain.setValueAtTime(v, Math.max(t + .02, end - .07)); g.gain.linearRampToValueAtTime(0, end); o.connect(g); g.connect(out); o.start(t, at); o.stop(end + .02); os.push(o); continue;
+      }
       [[1, .5], [2, .22], [3, .1], [4, .04]].forEach(([h, a]) => {
         const o = c.createOscillator(), g = c.createGain(), t = t0 + n.at, v = n.v || 1;
         o.type = 'sine'; o.frequency.value = hz(n.m) * h;
@@ -113,9 +128,12 @@ const Voice = (() => {
     { id: 'offbeat', lv: 3, title: 'Off the beat', sub: 'Notes that land on the "and"', bpm: 72, notes: [[0, .5], [4, 1], [7, 1], [4, .5], [5, .5], [4, 1], [2, .5], [0, 3]], tip: 'Tap the beat with your foot. Do not rush.' },
     { id: 'run', lv: 3, title: 'The run, at speed', sub: 'Doh ray me soh lah, fast', bpm: 92, notes: [[0, .5], [2, .5], [4, .5], [7, .5], [9, .5], [7, .5], [4, .5], [2, .5], [0, 3]], tip: 'Stay light and make every note clear.' }
   ];
+  /* Advanced was 25 until version 3.0. Trained singers sit about 20 to 40 cents off on average (Watts 2003; Larrouy-Maestri 2013) and expert listeners still accept 20 to 25 (Vurma and Ross 2006),
+     so at 25 a singer who averages 30 failed about 4 times in 10. source/test_limit.js shows it */
   /* how strict each level is, in cents. IN: counts as in tune. The rest: where full marks end and where marks reach 0 */
-  const RULE = [null, { IN: 50, note: [35, 120], line: [40, 130] }, { IN: 35, note: [25, 100], line: [30, 110] }, { IN: 25, note: [15, 75], line: [20, 85] }];
-  const timeline = (ex, doh) => { let t = 0; const b = 60 / ex.bpm; return ex.notes.map(([s, n]) => { const o = { m: doh + s, s, at: t, len: n * b }; t += n * b; return o; }); };
+  const RULE = [null, { IN: 50, note: [35, 120], line: [40, 130] }, { IN: 35, note: [25, 100], line: [30, 110] }, { IN: 30, note: [20, 85], line: [25, 95] }];
+  /* a note written as [null, beats] is a rest */
+  const timeline = (ex, doh) => { let t = 0; const b = 60 / ex.bpm; return ex.notes.map(([s, n]) => { const o = { m: doh + s, s, at: t, len: n * b }; t += n * b; return s === null ? null : o; }).filter(Boolean); };
   const total = tl => tl.length ? tl[tl.length - 1].at + tl[tl.length - 1].len : 0;
   /* choose doh so the exercise sits inside the comfortable range, with a little room on top.
      It moves a little from day to day, because practising in one place only trains that place */
@@ -124,7 +142,7 @@ const Voice = (() => {
     const room = range.hi - range.lo - span;
     return Math.round(range.lo + clamp(room * [0.2, 0.4, 0.6][turn % 3], 0, 9));
   }
-  const solfa = s => s === 12 ? "doh'" : (s < 0 ? 'low ' : '') + SOLFA[((s % 12) + 12) % 12];
+  const solfa = s => s >= 12 ? SOLFA[s - 12] + "'" : (s < 0 ? 'low ' : '') + SOLFA[((s % 12) + 12) % 12];
   const fold = c => ((c + 600) % 1200 + 1200) % 1200 - 600;
 
   /* removes one-frame jumps that pitch trackers make */
@@ -324,6 +342,6 @@ const Voice = (() => {
   /* which octave the singer is in, for drawing the live line */
   const octave = (pts, tl) => { const v = pts.filter(p => p.f).slice(0, 60); return v.length ? 12 * Math.round(median(v.map(p => { const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1]; return midi(p.f) - n.m; })) / 12) : 0; };
 
-  return { octave, SOLFA, EX, RULE, hz, midi, noteName, median, pitch, play, open, read, close, audio, startRec, stopRec, timeline, total, doh, solfa, scoreExercise, scoreFree, fold, at };
+  return { octave, SOLFA, EX, RULE, hz, midi, noteName, median, pitch, play, open, read, close, audio, startRec, stopRec, timeline, total, doh, solfa, scoreExercise, scoreFree, fold, at, voices, singer, session };
 })();
 if (typeof module !== 'undefined') module.exports = Voice;

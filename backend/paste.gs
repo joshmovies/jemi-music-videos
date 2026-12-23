@@ -7,7 +7,7 @@ const State = (() => {
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b;
   const isDay = d => /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d), isEx = x => /^[a-z]{1,12}$/.test(x), isTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const newDev = () => { let s = ''; while (s.length < 6) s += Math.floor(Math.random() * 36).toString(36); return s; };
-  const fresh = () => ({ name: '', face: 'chioma', time: '19:00', upd: 0, range: null, lessons: {}, takes: [], pts: {}, best: {}, miss: {}, rub: RUB, league: 0 });
+  const fresh = () => ({ name: '', face: 'chioma', time: '19:00', upd: 0, range: null, lessons: {}, takes: [], pts: {}, best: {}, miss: {}, rub: RUB, league: 0, checks: [], plan: null });
 
   /* takes anything, gives back only what is valid */
   function clean(o, nowMs) {
@@ -26,8 +26,27 @@ const State = (() => {
     }
     /* questions answered wrongly, by lesson and place in its test: n = times right since, d = the day it is due back, u = when it last changed. n 3 = learnt; it stays here so another phone cannot bring it back */
     for (const i of Object.keys(o.miss || {}).slice(0, 600)) { const x = o.miss[i]; if (/^\d{1,3}\.[0-2]$/.test(i) && x && [0, 1, 2, 3].includes(x.n) && isDay(x.d) && num(x.u, 1, late)) n.miss[i] = { n: x.n, d: x.d, u: x.u }; }
+    n.checks = lineUp((Array.isArray(o.checks) ? o.checks : []).map(c => check(c, late)).filter(Boolean)); n.plan = plan(o.plan, late);
     for (const v of Object.keys(o.pts || {}).slice(0, 30)) if (/^[a-z0-9]{1,8}$/.test(v)) for (const d of Object.keys(o.pts[v] || {})) if (isDay(d) && num(o.pts[v][d], 0, 5000)) (n.pts[v] = n.pts[v] || {})[d] = Math.round(o.pts[v][d]);
     return n;
+  }
+  /* one check-up or re-test, numbers only; the singer's answers never leave the phone. m: main fault. r: 1 = the re-test at the end of a plan. a: average of the exercises. h of n: notes in tune.
+     b, s, l: breath, steady, timing (-1 = not marked). g: cents the high notes sat under the low ones */
+  function check(c, late) {
+    if (!c || !num(c.t, 1, late) || !/^[a-z]{2,10}$/.test(c.m) || !num(c.a, 0, 100) || !num(c.h, 0, 99) || !num(c.n, 0, 99) || c.h > c.n) return null; const k = { t: c.t, m: c.m, r: c.r ? 1 : 0, a: Math.round(c.a), h: Math.round(c.h), n: Math.round(c.n) };
+    for (const p of ['b', 's', 'l']) k[p] = num(c[p], 0, 100) ? Math.round(c[p]) : -1; k.g = num(c.g, -2400, 2400) ? Math.round(c.g) : 0; return k;
+  }
+  /* the first is always kept, then the newest 23 */
+  const lineUp = l => { const by = {}; l.forEach(c => { by[c.t] = c; }); const a = Object.keys(by).map(k => by[k]).sort((x, y) => x.t - y.t); return a.length > 24 ? [a[0], ...a.slice(-23)] : a; };
+  /* id: the fault. t: when it started. c: the check-up it came from. s: its first day. d: what was done each day, 1 warm-up, 2 drill, 4 singing. e: when it was re-tested */
+  function plan(p, late) {
+    if (!p || !/^[a-z]{2,10}$/.test(p.id) || !num(p.t, 1, late) || !num(p.c, 1, late) || !isDay(p.s)) return null; const k = { id: p.id, t: p.t, c: p.c, s: p.s, d: {}, e: num(p.e, 1, late) ? p.e : 0 };
+    for (const d of Object.keys(p.d || {}).slice(0, 120)) if (isDay(d) && num(p.d[d], 1, 7)) k.d[d] = p.d[d] | 0; return k;
+  }
+  /* did the fault itself move between two checks? 1 better, 0 about the same, -1 worse, null = only the singer can tell */
+  function moved(b, a) {
+    const by = (x, y, step) => x < 0 || y < 0 ? null : y - x >= step ? 1 : x - y >= step ? -1 : 0, share = c => c.n ? 100 * c.h / c.n : -1;
+    const f = { breath: () => by(b.b, a.b, 15), steady: () => by(b.s, a.s, 15), late: () => by(b.l, a.l, 15), high: () => b.g > 35 ? by(-b.g + 2400, -a.g + 2400, 20) : by(share(b), share(a), 15), pitch: () => by(share(b), share(a), 15), notes: () => by(share(b), share(a), 15), parts: () => by(share(b), share(a), 15), ready: () => by(b.a, a.a, 6) }[b.m]; return f ? f() : null;
   }
   /* c: how far each note was, in cents (999 = not heard). p: pitch, steady, breath, timing (-1 = not marked). The coach's note needs both */
   function take(t) {
@@ -51,6 +70,8 @@ const State = (() => {
       for (const x of Object.keys(q.best)) r.best[x] = Math.max(r.best[x] || 0, q.best[x]);
       for (const v of Object.keys(q.pts)) for (const d of Object.keys(q.pts[v])) { const p = r.pts[v] = r.pts[v] || {}; p[d] = Math.max(p[d] || 0, q.pts[v][d]); }
     }
+    r.checks = lineUp(n.checks.concat(m.checks));
+    const p = n.plan, q = m.plan; r.plan = !p || (q && q.t > p.t) ? q : p; if (p && q && p.t === q.t) { r.plan = { ...p, d: { ...p.d }, e: Math.max(p.e, q.e) }; for (const d of Object.keys(q.d)) r.plan.d[d] = (p.d[d] || 0) | q.d[d]; }
     r.takes = tidy(n.takes.concat(m.takes)); return r;
   }
 
@@ -70,7 +91,7 @@ const State = (() => {
     const done = Object.keys(s.lessons).filter(k => k < 900).length;   /* 901 to 903 are appraisals */
     return { total: all.reduce((n, k) => n + g[k], 0), week: all.filter(k => k >= m).reduce((n, k) => n + g[k], 0), streak, last: all[all.length - 1] || '', first: all[0] || '', done, best: Math.max(0, ...s.takes.map(t => t.s), ...Object.keys(s.best).map(k => s.best[k])) };
   }
-  return { RUB, FACES, fresh, clean, merge, answered, due, days, stats, shift, monday, newDev, isDay, isTime };
+  return { RUB, FACES, fresh, clean, merge, answered, due, days, stats, shift, monday, newDev, isDay, isTime, moved };
 })();
 
 /* The coach's note: looks across a singer's recent takes for the fault that keeps coming back.
@@ -79,7 +100,7 @@ const Coach = (() => {
   const EX = { hold: ['Hold one note', [0]], dms: ['Doh me soh', [0, 4, 7, 4, 0]], five: ['Doh to soh', [0, 2, 4, 5, 7, 5, 4, 2, 0]], penta: ['The 5-note run', [0, 2, 4, 7, 9, 7, 4, 2, 0]], leap: ['Jump to soh', [0, 7, 0, 5, 0]], scale: ['Doh to doh', [0, 2, 4, 5, 7, 9, 11, 12], 2],
     thirds: ['Climbing in 3rds', [0, 4, 2, 5, 4, 7, 0]], arp: ['Doh me soh doh', [0, 4, 7, 12, 7, 4, 0], 2], sixth: ['Jump to lah', [0, 9, 7, 0, 9, 0], 2], octave: ['Jump the octave', [0, 12, 7, 12, 0], 2], minor: ['Lah to lah', [-3, -1, 0, 2, 4, 5, 7, 9], 2],
     seventh: ['Jump to te', [0, 11, 12, 0, 11, 12], 3], domseven: ['Soh te ray fah', [-5, -1, 2, 5, 4, 0], 3], chrom: ['Semitone climb', [0, 1, 2, 3, 4, 3, 2, 1, 0], 3], offbeat: ['Off the beat', [0, 4, 7, 4, 5, 4, 2, 0], 3], run: ['The run, at speed', [0, 2, 4, 7, 9, 7, 4, 2, 0], 3] };
-  const FA = { '-5': 'low soh', '-3': 'low lah', '-1': 'low te', 1: 'de', 3: 're', 0: 'doh', 2: 'ray', 4: 'me', 5: 'fah', 7: 'soh', 9: 'lah', 11: 'te', 12: 'high doh' }, NONE = 999, LIM = [0, 50, 35, 25], lvOf = x => EX[x][2] || 1, lim = x => LIM[lvOf(x)];   /* cents, the same limits as RULE in voice.js */
+  const FA = { '-5': 'low soh', '-3': 'low lah', '-1': 'low te', 1: 'de', 3: 're', 0: 'doh', 2: 'ray', 4: 'me', 5: 'fah', 7: 'soh', 9: 'lah', 11: 'te', 12: 'high doh' }, NONE = 999, LIM = [0, 50, 35, 30], lvOf = x => EX[x][2] || 1, lim = x => LIM[lvOf(x)];   /* cents, the same limits as RULE in voice.js */
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, mid = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
   const far = c => { c = Math.abs(c); return c >= 150 ? `about ${Math.round(c / 100)} semitones` : c >= 85 ? 'about a semitone' : c >= 60 ? 'more than half a semitone' : c >= 42 ? 'close to half a semitone' : c >= 20 ? 'about a quarter of a semitone' : 'a little'; };
   const times = (k, n) => k === n ? `all of your last ${n}` : `${k} of your last ${n}`;
@@ -231,8 +252,8 @@ const ACTIONS = {
     const text = ai_(key, f); if (!text) return {}; c.put(k, text, 21600); return { id: f.id, why: f.why, text };
   },
   out: q => { who_(q); return locked_(() => { const sh = tab_('Sign-ins'), h = hash_(q.key), r = row_(sh, h); if (r) sh.deleteRow(r); CacheService.getScriptCache().remove('k' + h); return {}; }); },
-  /* removes the singer's row, sign-ins and phones */
-  erase: q => { const m = who_(q); return locked_(() => { for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1], ['Winners', 4]]) { const sh = tab_(n), r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } return {}; }); }
+  /* removes everything with the singer's email on it, except the record of a payment. A session still to come is cancelled and Joshua is told */
+  erase: q => { const m = who_(q); return locked_(() => { const lost = gone_(m); for (const [n, col] of [['Singers', 0], ['Sign-ins', 1], ['Phones', 1], ['Winners', 4], ['Bookings', 4], ['Waiting list', 3], ['Access', 0], ['Challenge', 1]]) { const sh = tab_(n); if (!sh) continue; const r = rows_(sh, col + 1); for (let i = r.length - 1; i >= 0; i--) if (r[i][col] === m) { if (n === 'Sign-ins') CacheService.getScriptCache().remove('k' + r[i][0]); sh.deleteRow(i + 2); } } CacheService.getScriptCache().removeAll(['board', 'proof']); lost.forEach(tell_); return {}; }); }
 };
 
 /* ---- the sheet ---- */

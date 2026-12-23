@@ -1,0 +1,6 @@
+const V=require('../voice.js');
+let seed=7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},N=()=>Math.sqrt(-2*Math.log(R()))*Math.cos(2*Math.PI*R());
+function take(ex,sig){const tl=V.timeline(ex,55),pts=[];const e=tl.map(()=>N()*sig);for(let t=0;t<V.total(tl)+.1;t+=.02){const i=tl.findIndex(n=>t-.06>=n.at&&t-.06<n.at+n.len);if(i<0){pts.push({t,f:0,rms:0});continue}const n=tl[i],br=n.len>1&&t>n.at+n.len-.12;pts.push({t,f:br?0:V.hz(n.m+(e[i]+6*Math.sin(t*3+i)+N()*4)/100),rms:.1})}return V.scoreExercise(ex,tl,pts)}
+const opts={now:[25,[15,75],[20,85]],a30:[30,[20,85],[25,95]],a35:[35,[25,90],[30,100]],int35:[35,[25,100],[30,110]],int40:[40,[30,110],[35,120]]};
+for(const [k,[IN,note,line]] of Object.entries(opts)){const lv=k.startsWith('int')?2:3;V.RULE[lv].IN=IN;V.RULE[lv].note=note;V.RULE[lv].line=line;
+ const out=[];for(const mad of [12,17,21,25,30,42]){let s=[],p=0;for(let j=0;j<300;j++){const E=V.EX.filter(e=>e.lv===lv);const three=[0,1,2].map(q=>E[(j+q)%E.length]).map(e=>Math.max(take(e,mad/.798).score||0,take(e,mad/.798).score||0));const a=(three[0]+three[1]+three[2])/3;s.push(a);if(Math.round(a)>=60)p++}s.sort((a,b)=>a-b);out.push(`${mad}c: median ${s[150].toFixed(0)}, pass ${(p/3).toFixed(0)}%`)}console.log(k,out.join(' | '))}

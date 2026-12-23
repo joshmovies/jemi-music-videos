@@ -1,4 +1,4 @@
-const V=require('./app/voice.js');const SR=48000;
+const V=require('../voice.js');const SR=48000;
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 // a human-like singer: slides into notes, vibrato, drift, breath noise
 function sing(tl,dev,o={}){const len=V.total(tl)+.4,a=new Float32Array(SR*len);let ph=0,dr=0;for(let i=0;i<a.length;i++){const t=i/SR,k=tl.findIndex(n=>t>=n.at+(o.late||0)&&t<n.at+n.len+(o.late||0)-.05);dr+=(rnd()-.5)*.02;dr*=.9999;if(k<0)continue;const n=tl[k],x=t-n.at-(o.late||0);if(o.cut&&k===tl.length-1&&x>n.len-o.cut)continue;const scoop=-(o.scoop||60)*Math.exp(-x/.05),c=(dev[k]||0)+scoop+dr*3+(o.vib||0)*Math.sin(2*Math.PI*5.6*t)*Math.min(1,x/.5);ph+=2*Math.PI*V.hz(n.m+c/100)/SR;a[i]=.1*(Math.sin(ph)+.7*Math.sin(2*ph+.4)+.5*Math.sin(3*ph)+.25*Math.sin(4*ph))*Math.min(1,x/.04)+(rnd()-.5)*.012}return a}

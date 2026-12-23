@@ -49,7 +49,7 @@ try:
     got=q.evaluate("async()=>(await (await navigator.serviceWorker.ready).getNotifications()).map(n=>n.title+' | '+n.body)"); ok('reminder wording: '+str(got),got==['Keep your 3-day streak, Joshua | Lesson 1 is waiting. Then sing for 1 minute.'],got)
     # sign out and erase
     z.evaluate("go('account')"); z.click('#so'); z.wait_for_function("screen==='settings'"); ok('sign out keeps progress on the phone',z.evaluate("acct===null&&allPts()")==65)
-    a.evaluate("go('account')"); a.click('#er'); a.wait_for_function("screen==='settings'"); k=peek(); ok('erase removes the online copy, phone keeps its own',len(k['singers'])==1 and len(k['phones'])==1 and a.evaluate("acct===null&&allPts()")>=60)
+    a.evaluate("go('delete')"); a.click('#d2'); a.wait_for_function("screen==='settings'"); k=peek(); ok('erase removes the online copy, phone keeps its own',len(k['singers'])==1 and len(k['phones'])==1 and a.evaluate("acct===null&&allPts()")>=60)
     a.evaluate("go('learn')"); sh(a,'learn'); a.evaluate("for(let i=0;i<12;i++)S.lessons[i]={passed:1,score:3};S.time='00:00';go('lesson/12')"); a.wait_for_timeout(500); sh(a,'lesson13')
     ok('backend had no hidden errors',not peek()['errors'],peek()['errors']); b.close()
 finally: srv.terminate()

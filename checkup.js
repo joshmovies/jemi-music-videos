@@ -1,5 +1,5 @@
 /* The vocal check-up: questions, 3 short exercises, the camera, then what was found, what to work on, and where to go next.
-   Every singer ends at a product or at Joshua. ISSUE[].to says which: blueprint, manual or coach (Joshua).
+   Every singer gets a free 14-day plan first (plan.js). After it comes 1 offer: ISSUE[].to says which, blueprint, manual or coach (Joshua). A sore or hoarse voice also gets the line about getting the throat checked.
    Scores come from the same marking as everything else; the answers only add what a phone cannot hear. */
 'use strict';
 const Check = (() => {
@@ -14,7 +14,7 @@ const Check = (() => {
     { id: 'goal', q: 'What do you want most in the next 3 months?', a: [['higher', 'To sing higher with control'], ['brave', 'To be confident in front of people'], ['notes', 'To know my notes'], ['career', 'To sing at a professional level']] }];
   const SING = ['hold', 'five', 'leap'];
   const ISSUE = {
-    strain: { to: 'coach', h: 'Your voice is working too hard.', fix: 'When it hurts, stop and rest it. Joshua needs to hear how you sing before you push it any further.', les: [51], ex: 'hold' },
+    strain: { to: 'coach', h: 'Your voice is working too hard.', fix: 'Rest it before anything else. Talk softly, don\'t whisper, and don\'t sing on it until it feels normal.', les: [55, 54, 51], ex: 'hold' },
     pitch: { to: 'blueprint', h: 'You are singing before you hear the note.', fix: 'Hear the note in your head first, then slide onto it slowly until the line sits on the bar. Speed comes later.', les: [52, 0, 8], ex: 'dms' },
     nerves: { to: 'manual', h: 'Nerves are taking your voice.', fix: 'Record yourself singing one verse every day, then send it to 1 person you trust. Small audiences first.', les: [207, 51], ex: 'free' },
     high: { to: 'blueprint', h: 'Your high notes are not settled yet.', fix: 'Take the breath before the jump, not on it. Keep your chin level and the air steady to the top note.', les: [51, 3, 4], ex: 'leap' },
@@ -24,7 +24,7 @@ const Check = (() => {
     steady: { to: 'coach', h: 'Your long notes shake.', fix: 'Do a lip trill, or sing through a straw, on one easy note for 10 seconds, 3 times. Then hold the note with the same even air.', les: [51], ex: 'hold' },
     late: { to: 'coach', h: 'You come in late.', fix: 'Breathe on the count of 1, so your mouth is already open when your note arrives.', les: [9, 11], ex: 'dms' },
     shoulders: { to: 'coach', h: 'Your shoulders rise when you breathe.', les: [51], ex: 'hold' }, chin: { to: 'coach', h: 'Your chin moves to reach high notes.', les: [51, 4], ex: 'leap' }, mouth: { to: 'coach', h: 'Your mouth hardly opens.', les: [51], ex: 'five' },
-    ready: { to: 'coach', h: 'No big fault showed up.', fix: 'You have the basics. What you need now is somebody who can hear the small things and take you further.', les: [10, 101], ex: 'penta' }
+    ready: { to: 'coach', h: 'No big fault showed up.', fix: 'You have the basics. Now go after the small things: clean runs, clean skips and a harmony part you can hold.', les: [53, 101], ex: 'penta' }
   };
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   /* c: { ans, sung: { id: result }, cam: { notes } | null, range } */
@@ -42,7 +42,8 @@ const Check = (() => {
     for (const n of c.cam && c.cam.notes || []) if (n.bad >= 2 && ISSUE[n.id]) add(n.id, n.bad > 2 ? 57 : 44, n.h);
     found.sort((a, b) => b.w - a.w); if (!found.length || found[0].w < 40) found.unshift({ id: 'ready', w: 39, why: total ? `${hits} of the ${total} notes you sang were in tune${R.length > 1 && h && h.parts.breath >= 75 ? ' and your breath held' : ''}.` : 'Your answers showed no big problem.' });
     const list = found.slice(0, 4).map(f => { const cam = (c.cam && c.cam.notes || []).find(n => n.id === f.id); return { ...f, h: ISSUE[f.id].h, fix: ISSUE[f.id].fix || (cam && cam.t) || '', to: ISSUE[f.id].to, ex: ISSUE[f.id].ex }; }), les = [...new Set(list.flatMap(f => ISSUE[f.id].les))].slice(0, 5);
-    return { list, les, to: list[0].to, hits, total, avg: R.length ? Math.round(mean(R.map(r => r.score))) : 0, good: (c.cam && c.cam.notes || []).filter(n => n.bad < 0).map(n => n.h) };
+    const n0 = x => x === null || x === undefined ? -1 : Math.round(x);
+    return { list, les, to: list[0].to, num: { b: h ? n0(h.parts.breath) : -1, s: h ? n0(h.parts.steady) : -1, l: tm.length ? n0(mean(tm)) : -1, g: Math.round(Math.max(-2400, Math.min(2400, drop))) }, hits, total, avg: R.length ? Math.round(mean(R.map(r => r.score))) : 0, good: (c.cam && c.cam.notes || []).filter(n => n.bad < 0).map(n => n.h) };
   }
   return { Q, SING, ISSUE, read };
 })();

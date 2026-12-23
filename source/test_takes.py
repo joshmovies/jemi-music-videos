@@ -17,7 +17,7 @@ try:
     g.click('#allrec button');g.wait_for_selector('.bin');g.locator('.play').first.click();g.wait_for_timeout(900);ok('plays',g.evaluate("playing!==null")and g.locator('.play[aria-pressed=true]').count()==1);g.screenshot(path=O+'t2.png');g.locator('.play').nth(1).click();g.wait_for_timeout(200);ok('second one stops the first',g.locator('.play[aria-pressed=true]').count()==1)
     n=g.locator('.bin').count();g.locator('.bin').nth(2).click();g.wait_for_function(f"document.querySelectorAll('.bin').length==={n-1}");ok('delete removes the recording, score stays',g.evaluate("S.takes.length")==9)
     g.evaluate("Takes.add=()=>Promise.reject();result('hold',{ok:true,score:50,parts:{pitch:60,steady:60,breath:60,timing:null},notes:[],total:1,hits:1,avg:10,verdict:'v',drill:'d'},new Blob(['x'],{type:'audio/mp4'}))");g.wait_for_timeout(200);ok('says so when the phone cannot keep it','listen before' in g.inner_text('#kept'))
-    g.evaluate("go('settings')");g.click('#wipe');g.wait_for_timeout(400);ok('delete everything clears recordings too',g.evaluate("Takes.all().then(k=>k.length)")==0);b.close()
+    g.evaluate("go('delete')");g.click('#d3');g.wait_for_timeout(400);ok('delete everything clears recordings too',g.evaluate("Takes.all().then(k=>k.length)")==0);b.close()
 finally: srv.terminate()
 print('page errors',errs,'ALL PASSED' if not bad and not errs else 'FAILED '+str(bad))
 a,b_=[Image.open(O+f).convert('RGB') for f in('t1.png','t2.png')];S=Image.new('RGB',(a.width*2+20,a.height),'#777');S.paste(a,(0,0));S.paste(b_,(a.width+20,0));S.save(O+'takes.png')
