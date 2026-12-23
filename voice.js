@@ -124,35 +124,47 @@ const Voice = (() => {
   }
   const slope = pts => { const n = pts.length; if (n < 4) return 0; const mx = mean(pts.map(p => p.t)), my = mean(pts.map(p => p.c)); let a = 0, b = 0; pts.forEach(p => { a += (p.t - mx) * (p.c - my); b += (p.t - mx) ** 2; }); return b ? a / b : 0; };
   /* slow drift only: averaging over 0.25 s keeps natural vibrato from counting as wobble */
-  const smoothSD = pts => { const v = pts.map(p => mean(pts.filter(q => Math.abs(q.t - p.t) < 0.125).map(q => q.c))); return sd(v); };
+  const smooth = pts => pts.map(p => mean(pts.filter(q => Math.abs(q.t - p.t) < 0.125).map(q => q.c)));
+  const smoothSD = pts => sd(smooth(pts));
+  const blend = (near, share) => 0.25 * near + 75 * Math.pow(share, 1.2);
   const at = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
   function scoreExercise(ex, tl, raw) {
     let fr = clean(raw); const notes = [];
+    const oct = 1200 * Math.round(median(fr.filter(p => p.m !== null && p.t < total(tl) * 0.4).map(p => { const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1]; return (p.m - n.m) * 100; })) / 1200);
+    const gap = (m, n) => (m - n.m) * 100 - oct;
     /* how far behind the line the singer (and the phone) was: shift it out so lateness is only marked once, as timing */
     let lag = 0, top = -1;
     if (tl.length > 1) {
-      const hits = L => fr.filter(p => p.m !== null).reduce((k, p) => { const n = tl.find(q => p.t - L >= q.at && p.t - L < q.at + q.len); return k + (n && Math.abs(fold((p.m - n.m) * 100 - bias)) < 60 ? 1 : 0); }, 0);
-      const near = tl.map(n => median(fr.filter(p => p.m !== null && p.t > n.at + n.len * 0.5 && p.t < n.at + n.len).map(p => fold((p.m - n.m) * 100))));
+      const hits = L => fr.filter(p => p.m !== null).reduce((k, p) => { const n = tl.find(q => p.t - L >= q.at && p.t - L < q.at + q.len); return k + (n && Math.abs(gap(p.m, n) - bias) < 60 ? 1 : 0); }, 0);
+      const near = tl.map(n => median(fr.filter(p => p.m !== null && p.t > n.at + n.len * 0.5 && p.t < n.at + n.len).map(p => gap(p.m, n))));
       const bias = sd(near) < 40 ? median(near) : 0;
+      const voiced = fr.filter(p => p.m !== null).length, k0 = hits(0);
       for (let L = 0; L <= 0.8; L += 0.04) { const k = hits(L); if (k > top * 1.02) { top = k; lag = L; } }
+      if (top < voiced * 0.6 || top < k0 * 1.1) lag = 0;
       fr = fr.map(p => ({ ...p, t: p.t - lag }));
     }
     const len = total(tl), heard = fr.filter(p => p.m !== null && p.t < len).length, all = fr.filter(p => p.t < len).length;
     if (!all || heard / all < 0.35) return { ok: false };
     for (const n of tl) {
       const a = n.at + Math.min(0.18, n.len * 0.25), b = n.at + n.len - 0.08;
-      const win = fr.filter(p => p.t >= a && p.t <= b), v = win.filter(p => p.m !== null).map(p => ({ t: p.t, c: fold((p.m - n.m) * 100), rms: p.rms }));
+      const win = fr.filter(p => p.t >= a && p.t <= b), v = win.filter(p => p.m !== null).map(p => ({ t: p.t, c: gap(p.m, n), rms: p.rms }));
       const cover = win.length ? v.length / win.length : 0;
-      const on = fr.find(p => p.m !== null && p.t >= n.at - 0.25 && p.t <= n.at + n.len && Math.abs(fold((p.m - n.m) * 100)) < 80);
+      const on = fr.find(p => p.m !== null && p.t >= n.at - 0.25 && p.t <= n.at + n.len && Math.abs(gap(p.m, n)) < 80);
       notes.push({
         ...n, cover, c: v.length ? median(v.map(p => p.c)) : null,
-        pitch: v.length ? mean(v.map(p => grade(Math.abs(p.c), 25, 150))) * clamp(cover / 0.6, 0, 1) : 0,
+        pitch: v.length ? (0.7 * grade(Math.abs(median(v.map(p => p.c))), 20, 90) + 0.3 * mean(smooth(v).map(c => grade(Math.abs(c), 25, 100)))) * (tl.length > 1 ? clamp(cover / 0.6, 0, 1) : 1) : 0,
         wobble: v.length > 6 ? smoothSD(v) : null, onset: on ? Math.abs(on.t - n.at) : null, v
       });
     }
     const w = notes.map(n => n.len), W0 = w.reduce((a, b) => a + b, 0);
-    const avg = notes.reduce((s, n, i) => s + n.pitch * w[i], 0) / W0, pitchS = 0.75 * avg + 0.25 * Math.min(...notes.map(n => n.pitch));
+    /* mostly how many notes were truly in tune, a little for how close the rest came */
+    const near = notes.reduce((q, n, i) => q + n.pitch * w[i], 0) / W0, sungAll = notes.filter(n => n.c !== null), IN = 30;
+    const share = notes.filter(n => n.c !== null && Math.abs(n.c) <= IN && n.cover >= 0.5).length / notes.length;
+    let pitchS = notes.length > 1 ? blend(near, share) : near;
+    /* right tune, wrong starting note: the distances earn some credit, never a pass */
+    const mid0 = median(sungAll.map(n => n.c)), keyOff = sungAll.length > 2 && Math.abs(mid0) > 45 && sd(sungAll.map(n => n.c)) < 35;
+    if (keyOff) pitchS = Math.max(pitchS, 45);
     const wob = notes.filter(n => n.wobble !== null && n.len > 0.7);
     const steady = wob.length ? mean(wob.map(n => grade(n.wobble, 12, 70))) : 0;
     const timing = notes.length > 1 ? 0.6 * grade(lag, 0.2, 0.6) + 0.4 * mean(notes.map(n => n.onset === null ? 0 : grade(n.onset, 0.18, 0.6))) : null;
@@ -163,59 +175,87 @@ const Voice = (() => {
       const tail = h.filter(p => p.t > held.at + held.len * 0.6);
       drop = mean(h.filter(p => p.t < held.at + held.len * 0.5).map(p => p.c)) - mean(h.filter(p => p.t > held.at + held.len * 0.8).map(p => p.c)) || 0;
       if (!tail.length) drop = 0;
-      breath = 0.65 * grade(stopped / held.len, 0.06, 0.5) + 0.35 * grade(Math.max(0, drop), 12, 80);
+      breath = grade(stopped / held.len, 0.06, 0.7) * (0.65 + 0.35 * grade(Math.max(0, drop), 12, 80) / 100);
     }
     const parts = { pitch: Math.round(pitchS), steady: Math.round(steady), breath: Math.round(breath), timing: timing === null ? null : Math.round(timing) };
-    const score = Math.round(timing === null ? 0.4 * pitchS + 0.2 * steady + 0.4 * breath : 0.6 * pitchS + 0.13 * steady + 0.15 * breath + 0.12 * timing);
-    return { ok: true, score, parts, ...advise(ex, notes, parts, { held, drop, stopped, lag }), notes: notes.map(({ v, ...n }) => n) };
+    /* tuning sets the ceiling. Breath, steadiness and timing can only take marks away from it */
+    const care = timing === null ? 0.15 + 0.15 * steady / 100 + 0.7 * breath / 100 : 0.7 + 0.1 * steady / 100 + 0.1 * breath / 100 + 0.1 * timing / 100;
+    const score = Math.round(pitchS * care);
+    return { ok: true, score, parts, ...advise(ex, notes, parts, { held, drop, stopped, lag, keyOff, mid0, score, IN }), notes: notes.map(({ v, ...n }) => ({ s: n.s, c: n.cover < 0.3 ? null : n.c, ...describe(n) })) };
   }
 
-  /* one thing that went well, one thing to fix, one drill */
+  /* what the ear would say about one note */
+  function describe(n) {
+    if (n.c === null || n.cover < 0.3) return { level: 3, say: 'Not heard clearly' };
+    const c = n.c, a = Math.abs(c), way = c < 0 ? 'flat' : 'sharp', semis = Math.round(a / 100);
+    if (a <= 15) return { level: 0, say: 'In tune' };
+    if (a <= 30) return { level: 0, say: `In tune, a touch ${way}` };
+    if (a <= 50) return { level: 1, say: `Slightly ${way}` };
+    if (a <= 80) return { level: 2, say: `Clearly ${way}` };
+    if (semis <= 1) return { level: 3, say: `A semitone ${way}. Wrong note` };
+    return { level: 3, say: `${semis} semitones ${way}. Wrong note` };
+  }
+
+  /* the verdict, what truly worked, what to fix first, and a drill. No praise that was not earned */
   function advise(ex, notes, p, x) {
-    const good = [], sung = notes.filter(n => n.c !== null);
-    const hit = sung.filter(n => Math.abs(n.c) <= 25);
-    if (hit.length === notes.length && notes.length > 1) good.push(`You landed on all ${notes.length} notes. That is clean singing.`);
-    else if (notes.length > 1 && hit.length) good.push(`${hit.length} of your ${notes.length} notes were right in tune${hit.length > 1 ? `, and your ${solfa(hit[0].s)} was solid` : ''}.`);
-    if (p.steady >= 80) good.push('Your notes were steady, with no shaking.');
-    if (p.breath >= 85) good.push('Your breath carried the long note right to the end.');
-    if (p.timing !== null && p.timing >= 85) good.push('You came in on time.');
-    if (!good.length) good.push('You sang it to the end and gave us something to work with. That counts.');
-    let fix, drill;
-    const off = sung.filter(n => Math.abs(n.c) > 25).sort((a, b) => Math.abs(b.c) * b.len - Math.abs(a.c) * a.len)[0];
-    const missed = notes.find(n => n.c === null || n.cover < 0.3);
-    const devs = sung.map(n => n.c), mid = median(devs);
-    if (sung.length > 2 && Math.abs(mid) > 45 && sd(devs) < 35) {
-      fix = { t: 0, text: `The distances between your notes were right, but the whole line sat too ${mid < 0 ? 'low' : 'high'}. You started from a different doh.` };
-      drill = ['doh', 'Tap Hear it, stop, and hum the first note until it matches. Then sing the line.'];
+    const N = notes.length, sung = notes.filter(n => n.c !== null && n.cover >= 0.3), hit = sung.filter(n => Math.abs(n.c) <= x.IN), wrong = sung.filter(n => Math.abs(n.c) > 80), missed = notes.filter(n => !sung.includes(n));
+    const off = sung.filter(n => Math.abs(n.c) > x.IN), avg = Math.round(mean(sung.map(n => Math.abs(n.c)))), flat = off.filter(n => n.c < 0).length;
+    const far = avg >= 85 && avg <= 115 ? 'about a full semitone' : avg > 115 ? `about ${(avg / 100).toFixed(1)} semitones` : avg >= 60 ? 'more than half a semitone' : avg >= 40 ? 'close to half a semitone' : avg >= 25 ? 'about a quarter of a semitone' : '';
+    let verdict = '';
+    if (x.keyOff) verdict = `You know the tune, but not one note landed where it should. The whole line sat too ${x.mid0 < 0 ? 'low' : 'high'}.`;
+    else if (N > 1) {
+      verdict = hit.length === N ? `All ${N} notes were in tune.` : hit.length === 0 ? `None of the ${N} notes was in tune.` : `${hit.length === 1 ? 'Only 1' : hit.length < N / 2 ? 'Only ' + hit.length : hit.length} of the ${N} notes ${hit.length === 1 ? 'was' : 'were'} in tune.`;
+      if (wrong.length) verdict += ` ${wrong.length} ${wrong.length === 1 ? 'was' : 'were'} so far out that ${wrong.length === 1 ? 'it became a different note' : 'they became different notes'}.`;
+      if (missed.length) verdict += ` ${missed.length} could not be heard clearly.`;
+      if (far) verdict += ` On average you were ${far} away from the note${avg >= 60 ? '. A semitone is the very next key on the piano, so anybody listening will hear it' : ''}.`;
+      const sungAt = sung.map(n => n.s * 100 + n.c), asked = sung.map(n => n.s * 100), mono = sung.length > 3 && sd(sungAt) < 0.35 * sd(asked);
+      if (mono) verdict += ' You stayed around the same note while the tune moved up and down.';
+      else if (off.length > 2) { if (flat >= off.length * 0.8) verdict += ' You were mostly flat, below the notes.'; else if (flat <= off.length * 0.2) verdict += ' You were mostly sharp, above the notes.'; else verdict += ' Some were flat and some were sharp, so you were guessing the notes instead of hearing them first.'; }
+      if (off.length > 2 && !mono) { const lo = sung.filter(n => n.s <= 4), hi = sung.filter(n => n.s >= 7); if (lo.length && hi.length && mean(hi.map(n => n.c)) < mean(lo.map(n => n.c)) - 40) verdict += ' It got flatter as you went higher.'; }
+    } else if (sung.length) {
+      const d = describe(sung[0]); verdict = d.level === 0 ? 'You held the right note.' : `${d.say.replace('. Wrong note', '')}. ${d.level >= 3 ? 'You held a different note from the one you were given.' : 'You were near the note but not on it.'}`;
+      if (x.stopped > 0.7) verdict += ` You held it for ${(sung[0].len - x.stopped).toFixed(1)} of ${sung[0].len.toFixed(0)} seconds.`;
+    } else verdict = 'The note could not be heard clearly.';
+    /* praise only what holds up, and only when the notes themselves were mostly right */
+    const good = [];
+    if (p.pitch >= 75) { if (p.steady >= 85) good.push('Your notes were steady.'); if (p.breath >= 85) good.push('Your breath carried the long note to the end.'); if (p.timing !== null && p.timing >= 85) good.push('You came in on time.'); }
+    let fix = null, drill, easier = '';
+    const big = [...off].sort((a, b) => Math.abs(b.c) * Math.sqrt(b.len) - Math.abs(a.c) * Math.sqrt(a.len))[0];
+    if (x.keyOff) {
+      fix = { t: 0, text: `The distances between your notes were right, but the whole line sat ${Math.abs(x.mid0) > 85 ? Math.max(1, Math.round(Math.abs(x.mid0) / 100)) + ' semitone' + (Math.abs(x.mid0) >= 150 ? 's' : '') : 'about half a semitone'} too ${x.mid0 < 0 ? 'low' : 'high'}. You started from a different doh.` };
+      drill = 'Tap Hear it, stop, and hum the first note until it matches. Only then sing the line.';
+    } else if (N > 1 && hit.length < N / 2) {
+      fix = { t: (big || notes[0]).at, text: `${big ? `Your worst note was ${solfa(big.s)}, ${describe(big).say.toLowerCase().replace('. wrong note', '')}. ` : ''}This is a hearing problem before it is a voice problem. If you can't hear the note in your head, your voice has nothing to aim at.` };
+      drill = 'Don\'t sing the whole line yet. Tap Hear it and only listen, twice. Then hum the first 3 notes very softly until they match. Add one note at a time.';
+      if (x.score < 45 && ex.id !== 'dms') easier = 'dms';
+      else if (x.score < 45) easier = 'hold';
+    } else if (N === 1 && big) {
+      fix = { t: 0, text: `Match the note before you hold it. You were ${describe(big).say.toLowerCase().replace('. wrong note', '')}.` };
+      drill = 'Tap Hear it. Hum with it, sliding slowly up or down until your voice and the note sound like one sound. Then record.';
+    } else if (big && Math.abs(big.c) > 50) {
+      const isFlat = big.c < 0, near = big.s === 5 && !isFlat ? ' Me to fah is a small step, so sing them close.' : big.s === 11 && isFlat ? ' Te sits very close to doh, so lift it.' : '';
+      fix = { t: big.at, text: `Your ${solfa(big.s)} was ${describe(big).say.toLowerCase().replace('. wrong note', '')}.${near || (isFlat ? ' Think of the note from above and keep the breath going.' : ' You are pushing. Ease off the volume.')}` };
+      drill = isFlat ? 'Sing it on "noo" at half your volume, then on "ah". Keep the same tuning.' : 'Sing it as softly as you can, once. Then record again at normal volume.';
+    } else if (x.held && x.stopped > 0.7) {
+      fix = { t: x.held.at + x.held.len - x.stopped, text: `Your breath ran out ${x.stopped.toFixed(1)} seconds before the long ${solfa(x.held.s)} ended. Take a lower breath before you start.` };
+      drill = 'Hold an "ss" hiss for 15 seconds, 3 times. Then sing it again.';
+    } else if (x.held && x.drop > 25) {
+      fix = { t: x.held.at + x.held.len * 0.8, text: `You started the long ${solfa(x.held.s)} well, then it sank flat. Keep the breath moving until the note is over.` };
+      drill = 'Sing the long note on "vv" and keep the buzz the same from start to finish. Do it 3 times.';
     } else if (x.lag >= 0.36) {
       fix = { t: 0, text: `You were about ${x.lag.toFixed(1)} seconds behind the line all through. Breathe on the count of 1, so you are ready to sing on time.` };
-      drill = ['clap', 'Tap Hear it and clap each note as it sounds. Then sing it.'];
-    } else if (x.held && x.stopped > 0.7 && p.breath < 70 && p.pitch >= 45) {
-      fix = { t: x.held.at + x.held.len - x.stopped, text: `Your breath ran out about ${x.stopped.toFixed(1)} seconds before the long ${solfa(x.held.s)} ended. Take a lower breath before you start.` };
-      drill = ['hiss', 'Hold an "ss" hiss for 15 seconds, 3 times. Then sing it again.'];
-    } else if (x.held && x.drop > 25 && Math.abs(x.held.c) < 90) {
-      fix = { t: x.held.at + x.held.len * 0.8, text: `You started the long ${solfa(x.held.s)} well, then it sank flat. Keep the breath moving until the note is over.` };
-      drill = ['hiss', 'Sing the long note on "vv" and keep the buzz the same from start to finish. Do it 3 times.'];
-    } else if (off && Math.abs(off.c) > 250) {
-      fix = { t: off.at, text: `You sang a different note where ${solfa(off.s)} should be. That is hearing, not voice. Listen again before you sing.` };
-      drill = ['listen', 'Tap Hear it. Hum along very softly twice, then record again.'];
-    } else if (off) {
-      const flat = off.c < 0, semi = off.s === 5 && !flat || off.s === 11 && flat;
-      fix = { t: off.at, text: `Your ${solfa(off.s)} was ${flat ? 'flat, a little under the note' : 'sharp, a little above the note'}. ${semi ? (off.s === 5 ? 'Me to fah is a small step, so sing them close.' : 'Te sits very close to doh. Lift it.') : flat ? 'Think of the note from above and keep the breath going.' : 'Ease off. You are pushing.'}` };
-      drill = ['slow', flat ? 'Sing it on "noo" at half your volume, then on "ah". Keep the same tuning.' : 'Sing it as softly as you can, once. Then record again at normal volume.'];
-    } else if (missed) {
-      fix = { t: missed.at, text: `We could not hear a clear ${solfa(missed.s)}. Sing every note right through to the next one.` };
-      drill = ['legato', 'Sing the whole line on one long "ah" with no gaps between the notes.'];
+      drill = 'Tap Hear it and clap each note as it sounds. Then sing it.';
+    } else if (missed.length) {
+      fix = { t: missed[0].at, text: `We could not hear a clear ${solfa(missed[0].s)}. Sing every note right through to the next one.` };
+      drill = 'Sing the whole line on one long "ah" with no gaps between the notes.';
+    } else if (big) {
+      fix = { t: big.at, text: `Your ${solfa(big.s)} was slightly ${big.c < 0 ? 'flat' : 'sharp'}. Close, but a trained ear will catch it.` };
+      drill = 'Sing it once on "noo", slowly, and listen for that one note.';
     } else if (p.steady < 65) {
       fix = { t: notes[0].at, text: 'Your notes were in tune but shaky. Let the air flow evenly and keep your neck loose.' };
-      drill = ['trill', 'Do a lip trill on the same notes 3 times. Then sing it again.'];
-    } else if (p.timing !== null && p.timing < 65) {
-      fix = { t: 0, text: 'Your notes were good but some did not start on time. Move with the line on the screen.' };
-      drill = ['clap', 'Clap the rhythm once with Hear it playing. Then sing it.'];
-    } else {
-      fix = null; drill = ['next', 'Nothing big to fix. Do it once more on "oo", or try the next exercise.'];
-    }
-    return { good: good.slice(0, 2).join(' '), fix: fix && { when: at(Math.max(0, fix.t)), text: fix.text }, drill: drill[1] };
+      drill = 'Do a lip trill on the same notes 3 times. Then sing it again.';
+    } else drill = 'Nothing big to fix. Do it once more on "oo", or try the next exercise.';
+    return { verdict, hits: hit.length, total: N, avg, good: good.join(' '), fix: fix && { when: at(Math.max(0, fix.t)), text: fix.text }, drill, easier };
   }
 
   /* free singing: no tune to compare with, so this checks how clean and steady each held note is */
@@ -234,7 +274,7 @@ const Voice = (() => {
     let sx = 0, sy = 0; cents.forEach(m => { const a = 2 * Math.PI * (m - Math.floor(m)); sx += Math.cos(a); sy += Math.sin(a); });
     const off = Math.atan2(sy, sx) / (2 * Math.PI);
     const seg = segs.map((s, i) => { const x = cents[i] - off, c = (x - Math.round(x)) * 100, pts = s.map(p => ({ t: p.t, c: (p.m - cents[i]) * 100 })); return { t: s[0].t, len: s[s.length - 1].t - s[0].t, m: cents[i], c, wobble: smoothSD(pts), fall: -slope(pts) }; });
-    const centre = mean(seg.map(s => grade(Math.abs(s.c), 10, 48))), steady = mean(seg.map(s => grade(s.wobble, 14, 60)));
+    const centre = blend(mean(seg.map(s => grade(Math.abs(s.c), 8, 38))), seg.filter(s => Math.abs(s.c) <= 18).length / seg.length), steady = mean(seg.map(s => grade(s.wobble, 14, 60)));
     let best = 0, st = null, last = 0;
     for (const p of v) { if (st === null || p.t - last > 0.35) st = p.t; last = p.t; best = Math.max(best, last - st); }
     const parts = { pitch: Math.round(centre), steady: Math.round(steady), breath: Math.round(100 * clamp(best / 8, 0, 1)), timing: null };
@@ -243,9 +283,14 @@ const Voice = (() => {
     if (long) { fix = { when: at(long.t), text: 'You held a note here and it sank flat. Take a low breath before that line and keep the air moving.' }; drill = 'Hold an "ss" hiss for 15 seconds, 3 times. Then sing that line again.'; }
     else if (bad.wobble > 30) { fix = { when: at(bad.t), text: 'This note was not steady. Let the air flow evenly and keep your neck loose.' }; drill = 'Do that line on a lip trill 3 times. Then sing the words.'; }
     else if (parts.pitch < 65) fix = { when: at([...seg].sort((a, b) => Math.abs(b.c) - Math.abs(a.c))[0].t), text: 'This note sat between two notes. Sing the line slowly and aim for the middle of each one.' };
-    return { ok: true, score: Math.round(0.6 * centre + 0.4 * steady), parts, free: true, good: `Your longest phrase was ${best.toFixed(1)} seconds on one breath.${parts.steady >= 80 ? ' Your held notes were steady.' : ''}`, fix, drill, longest: best };
+    return { ok: true, score: Math.round(centre * (0.6 + 0.3 * steady / 100 + 0.1 * parts.breath / 100)), parts, free: true, easier: '', notes: [],
+      verdict: (() => { const k = seg.filter(s => Math.abs(s.c) <= 18).length, n = seg.length, sh = seg.filter(s => s.wobble > 35).length; return `${k < n / 2 ? 'Only ' + k : k} of the ${n} notes you held ${k === 1 ? 'was' : 'were'} clean. ${n - k ? `The other ${n - k} sat between two notes, which sounds out of tune whatever the song is.` : ''}${sh ? ` ${sh} ${sh === 1 ? 'was' : 'were'} shaky.` : ''} We don't know your tune, so we can't tell if a clean note was the wrong one.`; })(),
+      good: `Your longest phrase was ${best.toFixed(1)} seconds on one breath.${parts.steady >= 80 && centre >= 60 ? ' Your held notes were steady.' : ''}`, fix, drill, longest: best };
   }
 
-  return { SOLFA, EX, hz, midi, noteName, median, pitch, play, open, read, close, audio, startRec, stopRec, timeline, total, doh, solfa, scoreExercise, scoreFree, fold, at };
+  /* which octave the singer is in, for drawing the live line */
+  const octave = (pts, tl) => { const v = pts.filter(p => p.f).slice(0, 60); return v.length ? 12 * Math.round(median(v.map(p => { const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1]; return midi(p.f) - n.m; })) / 12) : 0; };
+
+  return { octave, SOLFA, EX, hz, midi, noteName, median, pitch, play, open, read, close, audio, startRec, stopRec, timeline, total, doh, solfa, scoreExercise, scoreFree, fold, at };
 })();
 if (typeof module !== 'undefined') module.exports = Voice;

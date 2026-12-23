@@ -3,9 +3,10 @@
 const $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'musicmentor.v1', FACES = ['chioma', 'david', 'amaka', 'tobi', 'esther', 'kelechi', 'ifeanyi', 'blessing'];
-const fresh = () => ({ name: '', face: 'chioma', time: '19:00', range: null, lessons: {}, takes: [], log: [], best: {}, alarm: '' });
+const fresh = () => ({ name: '', face: 'chioma', time: '19:00', range: null, lessons: {}, takes: [], log: [], best: {}, alarm: '', rub: 2 });
 let S = fresh(), saveOk = true;
-try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { }
+try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) S = { ...S, rub: 0, ...o }; } catch (e) { }
+if (S.rub !== 2) { if (S.takes.length) S.oldTakes = S.takes; S.takes = []; S.best = {}; S.rub = 2; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { if (saveOk) toast('This phone is not letting us save. Turn off Private Browsing.'); saveOk = false; } };
 
 /* ---- dates, streak, points ---- */
@@ -63,7 +64,7 @@ function calendarLink() {
 /* ---- progress code: carries a singer's progress to a new phone or a new web address ---- */
 function makeCode() {
   const by = {}; S.log.forEach(l => { by[l.d] = (by[l.d] || 0) + l.p; });
-  const o = { n: S.name, f: S.face, t: S.time, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.d, t.x, t.s]), g: by };
+  const o = { v: 2, n: S.name, f: S.face, t: S.time, r: S.range, l: S.lessons, b: S.best, k: S.takes.slice(-40).map(t => [t.d, t.x, t.s]), g: by };
   return 'MM1.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
 }
 function readCode(c) {
@@ -74,6 +75,7 @@ function readCode(c) {
     if (FACES.includes(o.f)) n.face = o.f; if (/^\d\d:\d\d$/.test(o.t)) n.time = o.t;
     if (o.r && num(o.r.lo, 24, 96) && num(o.r.hi, 24, 96) && o.r.hi > o.r.lo) n.range = { lo: o.r.lo, hi: o.r.hi, ...(o.r.est ? { est: 1 } : {}) };
     LESSONS.forEach((_, i) => { const l = o.l && o.l[i]; if (l && num(l.passed, 1, Date.now() + 864e5)) n.lessons[i] = { passed: l.passed, score: num(l.score, 0, 3) ? l.score : 2 }; });
+    if (o.v !== 2) { o.b = {}; o.k = []; }
     ids.forEach(i => { if (o.b && num(o.b[i], 0, 100)) n.best[i] = o.b[i]; });
     (Array.isArray(o.k) ? o.k : []).forEach(([d, x, s]) => { if (isD(d) && ids.includes(x) && num(s, 0, 100)) n.takes.push({ d, x, s }); });
     Object.keys(o.g || {}).filter(d => isD(d) && num(o.g[d], 0, 1000)).sort().forEach(d => n.log.push({ d, p: o.g[d], why: 'moved' }));
@@ -81,7 +83,7 @@ function readCode(c) {
   } catch (e) { return null; }
 }
 
-const VERSION = '1.3';
+const VERSION = '1.4';
 /* ---- moving to a new address: moved.json names it, the button carries the singer's progress in the link ---- */
 let newHome = '';
 const okHome = u => { try { const x = new URL(u); return x.protocol === 'https:' && (x.hostname === 'joshmovies.github.io' || x.hostname === 'joshuaediale.com' || x.hostname.endsWith('.joshuaediale.com')) && x.href.split('#')[0] !== location.href.split('#')[0] ? x.href.split('#')[0] : ''; } catch (e) { return ''; } };
@@ -286,16 +288,17 @@ function result(id, r, blob) {
   const prev = S.best[id], better = prev !== undefined && r.score > prev, n = S.takes.filter(t => t.d === day()).length; let pts = 0;
   if (n < 5) { earn(5, 'take'); pts += 5; } if (better) { earn(15, 'best'); pts += 15; }
   S.best[id] = Math.max(prev || 0, r.score); S.takes.push({ d: day(), x: id, s: r.score }); if (S.takes.length > 300) S.takes.shift(); save();
-  const lab = v => v >= 85 ? 'Great' : v >= 65 ? 'Good' : v >= 40 ? 'Fair' : 'Weak', col = v => v >= 65 ? 'mint' : 'pink', p = r.parts;
-  const head = r.score >= 85 ? ['That was clean.', 'Now do it again.'] : r.score >= 65 ? ['Good take.', 'Fix one thing.'] : r.score >= 40 ? ['You are getting there.', 'One thing at a time.'] : ['This one needs work.', 'Slow it down.'];
+  const lab = v => v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 55 ? 'Fair' : v >= 30 ? 'Weak' : 'Poor', col = v => v >= 75 ? 'mint' : v >= 55 ? 'sun' : 'pink', p = r.parts;
+  const head = r.score >= 90 ? ['That was clean.', 'Now do it again.'] : r.score >= 75 ? ['Good take.', 'Fix one thing.'] : r.score >= 55 ? ['Some of it is working.', 'Not all of it.'] : r.score >= 30 ? ['Not there yet.', 'Be patient with it.'] : ['This was out of tune.', 'Slow down and listen first.'];
+  const bars = r.notes.length > 1 ? `<div class="box card" style="padding:14px 16px"><h3>Note by note</h3><p class="sm mute" style="margin:2px 0 8px">Middle is in tune. Left is flat, right is sharp.</p>${r.notes.map(n => `<div class="nb"><b>${Voice.solfa(n.s)}</b><span class="tr">${n.c === null ? '' : `<i class="l${n.level}" style="left:${50 + Math.max(-46, Math.min(46, n.c / 150 * 46))}%"></i>`}</span><span class="sm">${n.say}</span></div>`).join('')}</div>` : '';
   const url = blob ? URL.createObjectURL(blob) : null; leave = () => { url && URL.revokeObjectURL(url); };
   const third = p.timing === null ? ['Breath', p.breath] : ['Timing', p.timing];
   show(`<div class="score"><div style="padding-bottom:18px" class="grow">${back('practise')}<p class="big pop" style="transform-origin:left">${r.score}</p><p class="sm" style="margin-top:6px">out of 100${better ? `, up ${r.score - prev} on your best` : prev !== undefined ? `. Your best is ${S.best[id]}` : ''}</p></div><img src="art/chioma_sing.webp" alt=""></div>
-  <div class="stack" style="padding-top:16px;gap:14px"><div><h2 style="font-size:30px">${head[0]}</h2><p class="hand" style="font-size:25px;color:var(--orange);line-height:1.1;margin-top:2px">${head[1]}${pts ? ` <span style="color:var(--teal)">+${pts} points</span>` : ''}</p></div>
-  <div class="three"><div class="${col(p.pitch)}"><span class="sm">${r.free ? 'Clean notes' : 'Pitch'}</span><b>${lab(p.pitch)}</b></div><div class="${col(p.steady)}"><span class="sm">Steady</span><b>${lab(p.steady)}</b></div><div class="${col(third[1])}"><span class="sm">${third[0]}</span><b>${lab(third[1])}</b></div></div>
+  <div class="stack" style="padding-top:16px;gap:14px"><div><h2 style="font-size:30px">${head[0]}</h2><p class="hand" style="font-size:25px;color:var(--orange);line-height:1.1;margin-top:2px">${head[1]}${pts ? ` <span style="color:var(--teal);white-space:nowrap">+${pts} points</span>` : ''}</p></div>
+  <div class="three">${r.total > 1 && p.pitch < 55 ? `<div class="pink"><span class="sm">Pitch</span><b>${lab(p.pitch)}</b></div><div class="pink"><span class="sm">In tune</span><b>${r.hits} of ${r.total}</b></div><div class="pink"><span class="sm">Average miss</span><b style="font-size:21px">${r.avg >= 85 ? (r.avg / 100).toFixed(1).replace('.0', '') + (r.avg < 105 ? ' semitone' : ' semitones') : r.avg >= 60 ? 'Over half' : 'Under half'}</b></div>` : `<div class="${col(p.pitch)}"><span class="sm">${r.free ? 'Clean notes' : 'Pitch'}</span><b>${lab(p.pitch)}</b></div><div class="${col(p.steady)}"><span class="sm">Steady</span><b>${lab(p.steady)}</b></div><div class="${col(third[1])}"><span class="sm">${third[0]}</span><b>${lab(third[1])}</b></div>`}</div>
   ${url ? `<audio controls src="${url}" style="width:100%;height:44px" aria-label="Your recording"></audio>` : ''}
-  <div class="pt">${TICK}<p>${esc(r.good)}</p></div>${r.fix ? `<div class="pt">${BANG}<p>At <b>${r.fix.when}</b>: ${esc(r.fix.text)}</p></div>` : ''}
-  <div class="box sun"><p class="hand" style="font-size:23px">Your drill</p><p style="margin:2px 0 12px">${esc(r.drill)}</p><button class="btn" data-go="${again}">Sing it again ${ARROW}</button></div>
+  <p style="font-size:17px;line-height:1.45">${esc(r.verdict)}</p>${bars}${r.good ? `<div class="pt">${TICK}<p>${esc(r.good)}</p></div>` : ''}${r.fix ? `<div class="pt">${BANG}<p>At <b>${r.fix.when}</b>: ${esc(r.fix.text)}</p></div>` : ''}
+  <div class="box sun"><p class="hand" style="font-size:23px">Your drill</p><p style="margin:2px 0 12px">${esc(r.drill)}</p><button class="btn" data-go="${r.easier ? 'sing/' + r.easier : again}">${r.easier ? 'Start with ' + exName(r.easier) : 'Sing it again'} ${ARROW}</button>${r.easier ? `<button class="link" data-go="${again}" style="color:var(--ink)">Sing this one again</button>` : ''}</div>
   <button class="link" data-go="${nextEx().id === id || id === 'free' ? 'practise' : 'sing/' + nextEx().id}">${nextEx().id === id || id === 'free' ? 'Choose another exercise' : 'Next: ' + nextEx().title}</button><p class="sm mute" style="text-align:center">Your recording stays on this phone and is deleted when you leave this page.</p></div>`, { bare: true });
 }
 
@@ -306,8 +309,8 @@ function graph(cv, tl, len) {
   return (pts, t) => {
     c.clearRect(0, 0, w, h); c.lineWidth = 1.2; c.strokeStyle = '#DDD0B8'; for (let m = Math.ceil(lo); m <= hi; m++) { c.beginPath(); c.moveTo(4, y(m)); c.lineTo(w - 4, y(m)); if ((m - tl[0].m + 24) % 12 in { 0: 1, 4: 1, 7: 1 }) c.stroke(); }
     for (const n of tl) { c.strokeStyle = '#EBA72C'; c.lineWidth = th; c.beginPath(); c.moveTo(x(n.at) + th / 2, y(n.m)); c.lineTo(Math.max(x(n.at) + th / 2 + 1, x(n.at + n.len) - th / 2 - 2), y(n.m)); c.stroke(); c.fillStyle = '#1B1712'; c.font = '17px Gochi, cursive'; c.textAlign = 'center'; c.fillText(Voice.solfa(n.s), x(n.at + n.len / 2), y(n.m) - th / 2 - 5); }
-    c.lineWidth = 4; let last = null;
-    for (const p of pts) { if (!p.f || p.t > len) { last = null; continue; } const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1], dev = Voice.fold((Voice.midi(p.f) - n.m) * 100), q = { x: x(p.t), y: y(Math.max(lo + .3, Math.min(hi - .3, n.m + dev / 100))), dev }; if (last && Math.abs(last.y - q.y) < 40) { c.strokeStyle = Math.abs(dev) > 50 ? '#AE3F10' : '#1F7A73'; c.beginPath(); c.moveTo(last.x, last.y); c.lineTo(q.x, q.y); c.stroke(); } last = q; }
+    c.lineWidth = 4; let last = null; const oct = Voice.octave(pts, tl);
+    for (const p of pts) { if (!p.f || p.t > len) { last = null; continue; } const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1], dev = (Voice.midi(p.f) - n.m - oct) * 100, q = { x: x(p.t), y: y(Math.max(lo + .3, Math.min(hi - .3, n.m + dev / 100))), dev }; if (last && Math.abs(last.y - q.y) < 40) { c.strokeStyle = Math.abs(dev) > 50 ? '#AE3F10' : '#1F7A73'; c.beginPath(); c.moveTo(last.x, last.y); c.lineTo(q.x, q.y); c.stroke(); } last = q; }
     if (t !== null) { c.strokeStyle = '#1B1712'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x(t), 4); c.lineTo(x(t), h - 4); c.stroke(); }
   };
 }
