@@ -26,7 +26,7 @@ try:
     for f in (62,58,8,71): a.evaluate(sing,f); a.wait_for_timeout(250)
     ok('details saved with each take',a.evaluate("S.takes.every(t=>t.c.length===9&&t.p.length===4&&t.c[2]===999)"),a.evaluate("JSON.stringify(S.takes)"))
     sh(a,'result')
-    a.evaluate("go('today')"); ok('note shows on Today','Your fah keeps going sharp.' in txt(a),txt(a)); ok('next exercise follows it',a.evaluate("nextEx().id")=='five'); sh(a,'today')
+    a.evaluate("S.takes.forEach(t=>t.d='2026-01-01');disk.set('.warm',day());go('today')"); a.evaluate("go('progress')"); ok('note shows on Progress','Your fah keeps going sharp.' in txt(a),txt(a)); ok('next exercise follows it',a.evaluate("nextEx().id")=='five'); sh(a,'today')
     a.click('.coach'); a.wait_for_timeout(500); t=txt(a); ok('full note','3 of your last 4' in t and 'Hear it for yourself' in t and 'Doh to soh' in t,t); sh(a,'note')
     a.click('text=Then sing Doh to soh'); ok('button opens the exercise',a.evaluate("screen")=='sing'); a.evaluate("go('progress')"); ok('note on Progress',a.locator('.coach').count()==1); sh(a,'progress')
     a.reload(); ok('note is there after closing the app','fah' in a.evaluate("Coach.note(S).h"))

@@ -27,9 +27,9 @@ const MORE = {
     ['Many people who say "I can\'t sing" have never learnt to match a note. It is a skill, and you can train it.'],
     ['Listen to this note and keep quiet. Can you still hear it in your head after it stops?', [60], 'Hear the note'],
     ['Now sing it. If you are not on it, don\'t jump about. Slide slowly up or down until your voice and the note sound like one sound.', [60, 60], 'Hear it again'],
-    ['Use the line in Practise. If your line is under the yellow bar, you are flat, so slide up. If it is above the bar, you are sharp, so slide down.']],
+    ['Use the line in Sing. If your line is under the yellow bar, you are flat, so slide up. If it is above the bar, you are sharp, so slide down.']],
     points: ['Hear the note in your head before you sing it.', 'Flat means too low. Sharp means too high.', 'Slide slowly until you are on it, then hold.'],
-    sing: 'The first note decides the line. Get doh right before you move.', home: 'Go to Practise and sing Hold one note 3 times. Did your line stay on the yellow bar?',
+    sing: 'The first note decides the line. Get doh right before you move.', home: 'Go to Sing and hold one note 3 times. Did your line stay on the yellow bar?',
     test: [
       { q: 'Your line is below the yellow bar. What are you?', a: ['Flat', 'Sharp', 'Too loud'], why: 'Below the note is flat. Above it is sharp.' },
       { q: 'You are close to the note but not on it. What is the best move?', a: ['Slide slowly until it matches', 'Sing louder', 'Jump to another note'], why: 'A slow slide lets your ear find the exact place.' },
@@ -39,9 +39,9 @@ const MORE = {
     ['Start with your body. Roll your shoulders, turn your head slowly from side to side and rub the muscles in front of your ears.'],
     ['Then make easy sounds with your mouth nearly closed: a lip trill, a hum, or singing through a straw. Voice teachers call these semi-occluded sounds. They let the vocal folds move with less force.'],
     ['After that, small tunes in the middle of your voice. Go up by 1 semitone each time, and only then to your higher notes.', [57, 59, 61, 59, 57, 58, 60, 62, 60, 58], 'Hear it climb'],
-    ['4 or 5 minutes is enough on an ordinary day. The warm-up in Practise takes you through all of it.']],
+    ['4 or 5 minutes is enough on an ordinary day. The warm-up in Sing takes you through all of it.']],
     points: ['Body first, then easy sounds, then small tunes.', 'A lip trill, a hum and a straw let your voice work with less force.', 'Start in the middle of your voice and climb by semitones.'],
-    sing: 'Never let your first note of the day be your highest one.', home: 'Do the warm-up in Practise, then sing a verse. Tomorrow, sing the same verse cold. What is different?',
+    sing: 'Never let your first note of the day be your highest one.', home: 'Do the warm-up in Sing, then sing a verse. Tomorrow, sing the same verse cold. What is different?',
     test: [
       { q: 'What do you do first in a warm-up?', a: ['Loosen your body', 'Sing your highest note', 'Sing a full song loudly'], why: 'A tight neck and jaw make a tight sound, so free them first.' },
       { q: 'Which of these is a semi-occluded sound?', a: ['A lip trill', 'A shout', 'A wide open "ah"'], why: 'Your mouth is nearly closed, so the folds meet with less force.' },
