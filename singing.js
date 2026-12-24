@@ -11,7 +11,7 @@
    Answers, comparisons and the notebook stay on the phone (.sing and .singlog). */
 'use strict';
 const Singing = (() => {
-  const OPEN = false, VIDEOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 24];
+  const OPEN = false, VIDEOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
   /* t title. k what the app measures. n notes: [heading, paragraphs, sounds to hear]. ex the exercise: h, s steps, hear, go = buttons to other screens, plan = a guided timer.
      p points. sing, home as in lessons.js. log = a small notebook. rec: say = what to record, two = [first, second], gap = now or days, show = extra facts, q = questions.
      An answer is [words, 1 good / 0 to work on / 2 stop and rest, what the appraisal says]. test: the first answer is the right one */
@@ -278,7 +278,7 @@ const Singing = (() => {
         ['How easy did the line feel?', ['Easy', 1, 'The line felt easy.'], ['Manageable', 0, 'Slow the line down and sing it 5 times in each practice until it stops being work.'], ['Hard', 0, 'Take only the hardest 3 words of the line. Practise those for a week, then put the line back together.']],
         ['Did you stay with 1 skill?', ['Yes', 1, 'You stayed with 1 skill.'], ['I kept changing', 0, 'Choose 1 skill and leave the others until next week.']]] },
       test: [['What do the 4 numbers 3, 5, 5 and 2 mean?', 'Minutes of warm-up, 1 skill, 1 song, cool-down', 'Songs to learn each week', 'Notes in a scale', 'They add up to 15 minutes.'], ['Which part of the song do you practise first?', 'The hard line', 'The first line', 'The part you know best', 'If you start from the top, you only enjoy what you already know.'], ['Your voice is hoarse on a practice day. What do you do?', 'Rest it and study the words', 'Practise louder', 'Do 30 minutes', 'You can still work on the song without singing it.']] },
-    { t: 'You\'re holding the microphone wrong', k: 'line',
+    { t: 'The sound man tells his side', k: 'line',
       n: [['Direction', ['Most stage microphones hear best from the front, the round top. When you hold it at your chest, it hears your shirt, and your voice comes out thin and far away. Point the top at your mouth.']],
         ['Distance', ['Normal line: about 2 fingers between your lips and the microphone.', 'Soft line: closer, almost touching. These microphones increase the low sounds when you are very near. That is the proximity effect. Stay there all through and your words get muddy.', 'Big, loud note: move it back, about the length of your hand or more.']],
         ['Your hand', ['Hold the body. When you cover the round top, or point it at the speakers or the monitor, you make feedback easier. That is the scream you hear when the microphone hears the speaker and sends it back again.']],
