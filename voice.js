@@ -342,6 +342,6 @@ const Voice = (() => {
   /* which octave the singer is in, for drawing the live line */
   const octave = (pts, tl) => { const v = pts.filter(p => p.f).slice(0, 60); return v.length ? 12 * Math.round(median(v.map(p => { const n = tl.find(q => p.t < q.at + q.len) || tl[tl.length - 1]; return midi(p.f) - n.m; })) / 12) : 0; };
 
-  return { octave, SOLFA, EX, RULE, hz, midi, noteName, median, pitch, play, open, read, close, audio, startRec, stopRec, timeline, total, doh, solfa, scoreExercise, scoreFree, fold, at, voices, singer, session };
+  return { octave, SOLFA, EX, RULE, hz, midi, noteName, median, pitch, play, open, read, close, audio, startRec, stopRec, timeline, total, doh, solfa, scoreExercise, scoreFree, fold, at, voices, singer, session, clean, smooth, grade, mean, sd, vibrato };
 })();
 if (typeof module !== 'undefined') module.exports = Voice;

@@ -447,7 +447,7 @@ const Screens = {
     })().catch(e => { put(note('The table did not load.', saying(e))); });
   }
 };
-const exName = id => { if (id === 'free') return 'Your own song'; const h = hymnOf(id); return h ? `${h.h.title}, ${PARTS[h.p]}` : (Voice.EX.find(e => e.id === id) || rhythmOf(id) || { title: 'Practice' }).title; };
+const exName = id => { if (id === 'free') return 'Your own song'; if (window.singName && singName(id)) return singName(id); const h = hymnOf(id); return h ? `${h.h.title}, ${PARTS[h.p]}` : (Voice.EX.find(e => e.id === id) || rhythmOf(id) || { title: 'Practice' }).title; };
 const dated = d => d === day() ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.slice(0, 4) === day().slice(0, 4) ? {} : { year: 'numeric' }) });
 /* the first 5 minutes: 1 clear thing to do next, in order. It goes away when all 6 are done, or after 3 lessons */
 function firstSteps() {
