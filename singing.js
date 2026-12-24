@@ -1,5 +1,5 @@
 /* The "Singing lessons" section: 25 video lessons, each with notes, an exercise, a test, an assignment and an appraisal.
-   Loaded after app.js and uses its helpers. It adds its own screens. The app only calls Singing.entry(), which gives back the card for the top of Learn, or nothing while the section is hidden.
+   Loaded before app.js; its screens start when the page is ready and use that file's helpers. It adds its own screens. The app only calls Singing.entry(), which gives back the card for the top of Learn, or nothing while the section is hidden.
 
    THE SWITCH: OPEN = false hides the section from singers. When Joshua says open it, change it to true and raise V in sw.js.
    Joshua sees it while it is hidden by tapping the version line at the bottom of Settings 5 times (kept as .singpre on that phone),
@@ -11,7 +11,7 @@
    Answers, comparisons and the notebook stay on the phone (.sing and .singlog). */
 'use strict';
 const Singing = (() => {
-  const OPEN = false, VIDEOS = [1];
+  const OPEN = false, VIDEOS = [];
   /* t title. k what the app measures. n notes: [heading, paragraphs, sounds to hear]. ex the exercise: h, s steps, hear, go = buttons to other screens, plan = a guided timer.
      p points. sing, home as in lessons.js. log = a small notebook. rec: say = what to record, two = [first, second], gap = now or days, show = extra facts, q = questions.
      An answer is [words, 1 good / 0 to work on / 2 stop and rest, what the appraisal says]. test: the first answer is the right one */
@@ -448,7 +448,8 @@ const Singing = (() => {
 if (typeof module !== 'undefined') module.exports = Singing;
 
 /* ---- the screens ---- */
-if (typeof document !== 'undefined') (() => {
+/* this file loads before app.js, so the screens wait until the whole app is there */
+if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
   const T = Singing, N = 25, base = 600, kept = () => disk.get('.sing') || {}, keep = o => disk.set('.sing', o), of = n => kept()[n] || {}, preview = () => !!disk.get('.singpre'), visible = () => T.OPEN || preview();
   const good = n => Number.isInteger(n) && n > 0 && n <= N, tested = n => S.lessons[base + n], pair = d => !!d.rec.two, marked = n => { const d = T.L[n]; return S.best[T.id(n, pair(d) ? 'b' : 'a')]; }, whole = n => tested(n) && marked(n) !== undefined, nextUp = () => T.L.findIndex((d, n) => n && !whole(n));
   /* the lessons join the app's own list, so the mentor and the questions that come back can find them */
@@ -628,4 +629,6 @@ if (typeof document !== 'undefined') (() => {
   const letIn = () => { disk.set('.singpre', 1); enable(); go('singing'); toast('Singing lessons are open on this phone.'); };
   let taps = []; document.addEventListener('pointerup', e => { const p = e.target.closest && e.target.closest('p'); if (T.OPEN || screen !== 'settings' || !p || !/^MusicMentor by JEMI\. Version/.test(p.textContent)) return; taps = [...taps.filter(t => Date.now() - t < 4000), Date.now()]; if (taps.length >= 5) { taps = []; setTimeout(letIn, 400); /* after the tap has finished, or it would land on the new screen */ } });
   if (/^#singing$/.test(location.hash)) { history.replaceState(null, '', location.pathname); if (S.name) letIn(); else { disk.set('.singpre', 1); enable(); } }
-})();
+  /* a missed singing question may be due today, and Today was drawn before these lessons joined */
+  if (screen === 'today' && Object.keys(S.miss).some(k => +k.split('.')[0] > base)) go('today');
+});
