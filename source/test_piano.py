@@ -26,6 +26,17 @@ try:
     off=g.evaluate("""async()=>{const o=[];const real=Voice.audio;for(let m=36;m<=94;m++){const c=new OfflineAudioContext(1,44100,44100);Voice.audio=()=>c;Piano.note(m);const b=await c.startRendering(),d=b.getChannelData(0).slice(13000,17096);const p=Voice.pitch(d,44100);o.push([m,p.f?Math.round((Voice.midi(p.f)-m)*100):null])}Voice.audio=real;return o}""")
     badp=[x for x in off if x[1] is None or abs((x[1]+600)%1200-600)>(12 if 41<=x[0]<=88 else 20)]; ok('every note in tune',not badp,badp)   # Voice.pitch stops at 1200 Hz, so it names notes above D6 an octave low; low piano strings read a little sharp because their overtones do
     g.click('[data-step="1"]'); g.wait_for_timeout(500); a=g.evaluate("document.querySelector('.pkeys').scrollLeft"); g.click('[data-step="-1"]'); g.wait_for_timeout(500); ok('arrows move the keyboard',a>g.evaluate("document.querySelector('.pkeys').scrollLeft"))
+    # a whole major scale, from any key, without moving the keyboard; the first screen starts on C
+    HIT="h=>[0,2,4,5,7,9,11,12].map(s=>{const r=document.querySelector(`[data-m=\"${h+s}\"]`).getBoundingClientRect(),x=r.x+r.width/2,k=document.elementFromPoint(x,r.y+r.height*(r.height<200&&r.height<document.querySelector('.pk.w').getBoundingClientRect().height*.8?.5:.85));return x>0&&x<innerWidth&&k&&+k.closest('.pk')?.dataset.m===h+s})"
+    for W,H in((320,568),(375,667),(414,896)):
+        q=phone(w=W,h=H); q.evaluate("go('piano')"); q.wait_for_timeout(200); ok(f'{W}: opens with doh to doh of C',all(q.evaluate(HIT,48)),q.evaluate(HIT,48))
+        miss=[]
+        for h in range(48,60):
+            q.evaluate("go('piano/key')"); tap(q,h); q.click('#use'); q.wait_for_timeout(150); q.evaluate('view.scrollTop=0'); r=q.evaluate(HIT,h); miss+=[] if all(r) else [(h,r)]
+        ok(f'{W}: all 12 major scales fit',not miss,miss)
+        x0=q.evaluate("document.querySelector('.pkeys').scrollLeft"); q.evaluate("go('piano')"); sx="document.querySelector('.pkeys').scrollLeft"; a0=q.evaluate(sx)
+        for d in(1,-1,-1,-1,-1,1,1): q.click(f'[data-step="{d}"]'); q.wait_for_timeout(500)
+        ok(f'{W}: arrows land on C again',q.evaluate("[36,48,60].some(m=>Math.abs(document.querySelector(`[data-m='${m}']`).getBoundingClientRect().x)<2)"))
     # hearing the singer
     g.click('#pm'); tap(g,55); sing(g,55); ok('matched',"matched it" in g.inner_text('#ps'),g.inner_text('#ps')); tap(g,55); sing(g,43); ok('octave lower',"1 octave lower" in g.inner_text('#ps') and g.inner_text('#pn')=='G2',g.inner_text('#ps')); tap(g,55); sing(g,53); ok('too low',"go up 2 semitones" in g.inner_text('#ps'),g.inner_text('#ps'))
     tap(g,55); sing(g,48); ok('a wide miss',"go up 7 semitones" in g.inner_text('#ps'),g.inner_text('#ps'))
