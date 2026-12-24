@@ -37,12 +37,12 @@ try:
         pg.evaluate("S.range={lo:61,hi:80}"); go('range'); pg.click('#st'); pg.wait_for_timeout(1500); sh('range_live')
         go('free'); pg.click('#st'); pg.wait_for_timeout(2500); sh('free')
         pg.evaluate("S.takes.push({t:Date.now()+1,d:day(),x:'scale',s:62},{t:Date.now()+2,d:day(),x:'five',s:71},{t:Date.now()+3,d:day(),x:'scale',s:78});go('progress')"); sh('progress')
-        pg.click('nav [data-go=league]'); sh('points'); pg.click('nav [data-go=learn]'); sh('learn'); pg.click('nav [data-go=today]'); sh('today_after')
+        pg.click('#view [data-go=league]'); sh('points'); pg.click('.back'); pg.click('nav [data-go=learn]'); sh('learn'); pg.click('nav [data-go=today]'); sh('today_after')
         print('lesson 2 locked today:', not pg.evaluate('isOpen(51)'))
         pg.evaluate("S.lessons[0].passed-=864e5;S.time='00:01';save();go('today')")
         print('lesson 2 open next day:', pg.evaluate('isOpen(51)'), '| points', pg.evaluate('allPts()'), '| streak', pg.evaluate('streak()'))
         old=pg.evaluate('makeCode()'); before=pg.evaluate('[allPts(),cur(),S.takes.length,S.best.hold].join()')
-        pg.click('.top button'); sh('settings'); pg.click('.set:has-text("Daily reminder")'); sh('remind_set'); pg.evaluate('go("alarm")'); pg.click('#al'); pg.wait_for_timeout(300); print('reminder shows in settings:', pg.inner_text('.set:has-text("Daily reminder") .val'))
+        pg.click('.top [data-go=settings]'); sh('settings'); pg.click('.set:has-text("Daily reminder")'); sh('remind_set'); pg.evaluate('go("alarm")'); pg.click('#al'); pg.wait_for_timeout(300); print('reminder shows in settings:', pg.inner_text('.set:has-text("Daily reminder") .val'))
         pg.fill('#st','18:30'); pg.wait_for_timeout(300); print('lesson time saved:', pg.evaluate('S.time'), '| reminder flagged:', pg.inner_text('.set:has-text("Daily reminder") .val')); pg.evaluate("S.time='00:01';save();go('settings')")
         for k in ['setup','range','restore','install','backup']:
             go(k); pg.click('.back'); assert pg.evaluate('screen')=='settings', k

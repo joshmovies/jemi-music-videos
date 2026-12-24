@@ -55,14 +55,14 @@ try:
     # every lesson, then the appraisals
     for lv,ks in ((2,s.evaluate('LEVELS[2].path')),(3,s.evaluate('LEVELS[3].path'))):
         for k in ks: test(s,k); s.evaluate("k=>{S.lessons[k].passed-=3*864e5;save()}",k); 
-        ok('lessons of level %d done'%lv,'The appraisal is open' in s.inner_text('#view') or True); go(s,'today'); ok('appraisal offered on Today','Take the appraisal' in txt(s),txt(s))
+        ok('lessons of level %d done'%lv,'The appraisal is open' in s.inner_text('#view') or True); s.evaluate("disk.set('.warm',day())"); go(s,'today'); ok('appraisal offered on Today','Take the appraisal' in txt(s),txt(s))
         if lv==3: sh(s,'learn3x')
         exam(s,lv,-20 if lv==3 else -30); ok('level %d passed'%lv,s.evaluate("!!appraised(%d)"%lv),txt(s)); print('   marks',s.evaluate("JSON.stringify(disk.get('.ap').got)"))
     go(s,'today'); ok('finished singer','all 3 levels' in txt(s),txt(s)); go(s,'learn'); sh(s,'learn3'); go(s,'progress'); sh(s,'progress'); s.evaluate("OFF=0"); go(s,'sing/chrom'); sh(s,'sing3'); go(s,'practise'); sh(s,'practise3'); go(s,'lesson/203'); s.click('[data-h="1"]'); go(s,'lesson/106'); s.click('[data-h="1"]')
     # curriculum videos: 14 to 16 in Beginner, 17 and 18 on top of reading lessons
     go(s,'lesson/101'); ok('video sits on top of the text',s.locator('video[src="video/L17.mp4"]').count()==1 and s.locator('[data-h]').count()==2); go(s,'lesson/204'); ok('18 too',s.locator('video[src="video/L18.mp4"]').count()==1); [(go(s,'lesson/%d'%k),ok('video '+v,s.locator('video[src="video/%s.mp4"]'%v).count()==1)) for k,v in ((103,'L19'),(113,'L20'),(104,'L21'),(106,'L22'),(114,'L23'))]
     go(s,'learn/1'); ok('new video lessons show and the level stays','Time signatures made simple' in txt(s) and s.evaluate("[level(),lvl(13),no(13),isOpen(15)].join()")=='3,1,14,true',txt(s))
-    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52,53,54,55]})); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'today'); ok('15 waits a day','Lesson 15' in txt(n) and 'Opens tomorrow' in txt(n),txt(n)); go(n,'lesson/13'); sh(n,'l14')
+    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52,53,54,55]})); n.evaluate("disk.set('.warm',day())"); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'today'); ok('15 waits a day','Lesson 15' in txt(n) and 'opens tomorrow' in txt(n).lower(),txt(n)); go(n,'lesson/13'); sh(n,'l14')
     # nothing is lost through the online copy or the progress code
     ok('survives the online copy',s.evaluate("Coach.level(State.merge(S,State.clean(JSON.parse(JSON.stringify(S)))))")==3); ok('survives the progress code',s.evaluate("Coach.level(readCode(makeCode()))")==3)
     ok('no page errors',not [e for e in errs],errs)
