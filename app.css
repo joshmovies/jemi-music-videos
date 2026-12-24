@@ -92,3 +92,13 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center}nav .s
 .top button.men{width:auto;padding:0 8px!important;gap:5px;font-size:20px}.top button.men span{line-height:1}
 
 [hidden]{display:none!important}
+
+/* the "Watch this first" pop-up, in guide.js */
+.gd{position:fixed;inset:0;z-index:20;background:rgba(27,23,18,.72);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);animation:gdf .25s ease-out}@keyframes gdf{from{opacity:0}}
+.gd-in{background:var(--paper);border:2.5px solid var(--ink);border-radius:var(--rough);padding:12px 16px 16px;width:100%;max-width:440px;max-height:100%;display:flex;flex-direction:column;animation:gdu .35s cubic-bezier(.3,1.3,.5,1)}@keyframes gdu{from{transform:translateY(40px)}}
+.gd h2{font-size:29px;outline:0}.gd-x{width:44px;height:44px;margin-right:-8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}.gd-s{margin:0 0 12px;line-height:1.35}
+.gd-v{position:relative;flex:0 1 auto;min-height:0;display:flex;justify-content:center}.gd-v video{width:auto;max-width:100%;height:min(calc(100vh - 250px),calc((100vw - 60px)*16/9));height:min(calc(100dvh - 250px),calc((100vw - 60px)*16/9));max-height:720px;aspect-ratio:9/16;object-fit:contain;object-position:50% 50%;border:2px solid var(--ink);background:#FCF7EE}
+.gd-p{position:absolute;left:50%;top:87%;width:88px;height:85px;margin:-43px 0 0 -44px;border-radius:var(--blob);background:var(--orange);color:var(--cream);border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;padding-left:5px}
+.gd-e{margin-top:10px}.gd .btn{margin-top:12px;flex-shrink:0}.gd-now{background:var(--sun)!important;color:var(--ink)!important}.gd-now svg{color:var(--ink)}
+/* while it plays, the video takes the space of the words above it */
+.gd.on{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 6px)}.gd.on .gd-in{padding:4px 10px 10px}.gd.on .gd-s{display:none}.gd.on h2{font-size:22px}.gd.on .gd-v video{height:min(calc(100vh - 150px),calc((100vw - 26px)*16/9));height:min(calc(100dvh - 150px),calc((100vw - 26px)*16/9));max-height:820px}

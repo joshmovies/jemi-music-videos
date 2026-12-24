@@ -98,7 +98,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '3.8';
+const VERSION = '3.9';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -187,6 +187,7 @@ const Screens = {
     <h3 class="sh">Joshua</h3><div class="sets">${line('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', 'Book a 1-on-1', myBooking() ? 'Booked' : '', 'book')}${line('<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>', 'Courses and coaching', '', 'shop')}${shop().gate ? line('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'Access', shutOut(2) ? 'Beginner' : 'Full', 'access') : ''}</div>
     <h3 class="sh">Your progress</h3><div class="sets">${line('<path d="M7 18a4.5 4.5 0 0 1-.6-8.9A6 6 0 0 1 18 10.5a3.8 3.8 0 0 1-.5 7.5zM9.5 13.5l2 2 3.5-4"/>', 'Save online', acct ? 'On' : 'Off', 'account')}${line('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', 'Get a progress code', '', 'backup')}${line('<path d="M12 15V3M7 8l5-5 5 5M4 20h16"/>', 'Restore with a code', '', 'restore')}</div>
     <h3 class="sh">Privacy</h3><div class="sets">${line('<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/>'.replace(/500/g, '5'), 'What we keep, and where', '', 'privacy')}<button class="set" data-go="delete" style="color:var(--rust)">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 26, 2.1)}<span class="grow">Delete my account</span></button></div>
+    ${Guide.shown ? `<h3 class="sh">Help</h3><div class="sets"><button class="set" data-guide>${ic('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>', 26, 2.1)}<span class="grow">Watch how to use the app</span>${ic('<path d="M9 5l7 7-7 7"/>', 18, 2.4)}</button></div>` : ''}
     ${installed() ? '' : `<h3 class="sh">The app</h3><div class="sets">${line('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>', 'Put it on your Home Screen', '', 'install')}</div>`}
     <p class="sm mute" style="text-align:center;margin-top:20px">MusicMentor by JEMI. Version ${VERSION}</p>`, { tab: 'settings' });
     $('#st').addEventListener('change', e => { if (!e.target.value) return; const had = S.alarm; S.time = e.target.value; mine(); go('settings'); toast(acct && acct.push ? 'Lessons and your reminder are now at ' + clock(S.time) : had && had !== S.time ? 'Lessons now open at ' + clock(S.time) + '. Change your alarm too.' : 'Lessons now open at ' + clock(S.time)); });
@@ -632,5 +633,6 @@ if (inbound) {
 const pend = disk.get('.pend');   /* the app may restart while the singer is reading the code in their mail */
 const wantTo = new URLSearchParams(location.search).get('paid') ? 'paid' : /^#(book|shop)$/.test(location.hash) ? location.hash.slice(1) : ''; if (wantTo) history.replaceState(null, '', location.pathname);
 go(arrived ? 'arrived' : wantTo ? wantTo : !acct && pend && Date.now() - pend.t < 9e5 ? 'account' : S.name ? 'today' : 'welcome');
+if (['welcome', 'today'].includes(screen)) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
 if (!arrived) checkMoved();
 note(); if (acct) { sync(); checkPush(); } getShop(); setTimeout(setVoices, 400);
