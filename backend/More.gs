@@ -25,7 +25,9 @@ const MORE = {
   'Questions': [['When', 'Lesson', 'Question', 'Answered']],
   'Results': [['What they worked on', 'Finished 14 days', 'Better', 'About the same', 'Worse', 'Only the singer can tell', 'Average score before', 'Average score after']]
 };
-const DAYS_ = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], ASK_DAY = 150, ASK_EACH = 12, OUT_DAY = 25, LAG = 'Africa/Lagos';
+/* ASK_DAY: the free limit of the model in gem_ (Gemini 3.5 Flash-Lite) is 500 requests a day and 15 a minute, read in Joshua's AI Studio on 24 December 2026. The coach's note may use 60 to 120 of them (AI_DAY in Code.gs).
+   Google starts its day at midnight in California, so the mentor counts by that day too */
+const DAYS_ = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], ASK_DAY = 400, ASK_EACH = 12, OUT_DAY = 25, LAG = 'Africa/Lagos';
 function more_(n) {
   let sh = tab_(n); if (sh) return sh; tab_('Singers'); sh = book.insertSheet(n); const v = MORE[n], w = v[0].length;
   sh.getRange(1, 1, sh.getMaxRows(), w).setNumberFormat('@'); sh.getRange(1, 1, v.length, w).setValues(v); sh.getRange(1, 1, 1, w).setFontWeight('bold'); sh.setFrozenRows(1); return sh;
@@ -107,8 +109,8 @@ Object.assign(ACTIONS, {
   /* answers from the lesson the singer is on. The recording of a spoken question is passed on and never kept */
   ask: q => {
     const m = who_(q), key = P.getProperty('GEMINI'); if (!key) return { off: 1 }; const text = txt_(q.q, 400), au = String(q.audio || ''); if (!text && !au) stop_('bad'); if (au && (au.length > 800000 || !/^[A-Za-z0-9+/=]+$/.test(au))) stop_('bad');
-    const day = 'd' + today_('UTC') + 'ask', n = +(P.getProperty(day) || 0); if (n >= ASK_DAY) stop_('askfull'); const c = CacheService.getScriptCache(), k = 'q' + today_(LAG) + hash_(m).slice(0, 40), used = +(c.get(k) || 0); if (used >= ASK_EACH) stop_('askmine');
-    P.setProperty(day, String(n + 1)); c.put(k, String(used + 1), 21600);
+    const day = 'mentor' + today_('America/Los_Angeles'), n = +(P.getProperty(day) || 0); if (n >= ASK_DAY) stop_('askfull'); const c = CacheService.getScriptCache(), k = 'q' + today_(LAG) + hash_(m).slice(0, 40), used = +(c.get(k) || 0); if (used >= ASK_EACH) stop_('askmine');
+    if (!n) P.getKeys().filter(x => /^mentor\d{4}-/.test(x) && x !== day).forEach(x => P.deleteProperty(x)); P.setProperty(day, String(n + 1)); c.put(k, String(used + 1), 21600); const busy = () => { c.put(k, String(used), 21600); stop_('busy'); };   /* no answer, so it does not use up one of the singer's questions */
     const past = (Array.isArray(q.past) ? q.past : []).slice(-4).map(x => (x.me ? 'Singer: ' : 'Mentor: ') + txt_(x.t, 400)).join('\n');
     const rule = 'You are the MusicMentor singing and music theory mentor, talking to one singer in Nigeria. Answer any question about singing, music theory, ear training, voice care, practice, songwriting, instruments, performing, leading a choir, or working as a musician. The question does not have to be about the lesson. If it has nothing to do with music, say you only help with music and singing. '
       + (q.lesson ? 'If the question is about the lesson below, rest on it first. For everything else rest on standard, widely accepted voice teaching and music theory, and do not drag the lesson in.' : 'Rest on standard, widely accepted voice teaching and music theory.') + ' If teachers disagree or you are not sure, say so. Never invent a fact, a source or a quotation. '
@@ -117,9 +119,9 @@ Object.assign(ACTIONS, {
       + (q.lesson ? '\n\nLESSON: ' + txt_(q.title, 80) + '\n' + txt_(q.lesson, 3500) : '') + (past ? '\n\nSO FAR:\n' + past : '');
     if (au) {
       const t = gem_(key, [{ text: rule + '\n\nThe question is in the recording. Reply with JSON only: {"heard": "the question, written down", "answer": "your answer"}. If you cannot make out any speech, make heard an empty string.' }, { inlineData: { mimeType: 'audio/wav', data: au } }], true); let j = null; try { j = JSON.parse(t); } catch (e) { }
-      if (!j) stop_('busy'); const heard = txt_(j.heard, 400); if (!heard) stop_('unheard'); put_(more_('Questions'), [stamp_(), txt_(q.title, 80), heard, 'Voice']); return { heard, text: tidy_(j.answer), left: ASK_EACH - used - 1 };
+      if (!j) busy(); const heard = txt_(j.heard, 400); if (!heard) stop_('unheard'); put_(more_('Questions'), [stamp_(), txt_(q.title, 80), heard, 'Voice']); return { heard, text: tidy_(j.answer), left: ASK_EACH - used - 1 };
     }
-    const t = tidy_(gem_(key, [{ text: rule + '\n\nQUESTION: ' + text }])); if (!t) stop_('busy'); put_(more_('Questions'), [stamp_(), txt_(q.title, 80), text, 'Text']); return { text: t, left: ASK_EACH - used - 1 };
+    const t = tidy_(gem_(key, [{ text: rule + '\n\nQUESTION: ' + text }])); if (!t) busy(); put_(more_('Questions'), [stamp_(), txt_(q.title, 80), text, 'Text']); return { text: t, left: ASK_EACH - used - 1 };
   },
   /* everybody sings the same line in the same week. One row each, best score kept */
   chal: q => {
