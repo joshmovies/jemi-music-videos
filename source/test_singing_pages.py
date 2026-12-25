@@ -26,7 +26,7 @@ try:
     for _ in range(5): v.tap()
     pg.wait_for_timeout(900); ok('5 taps on the version line let Joshua in','25 lessons for your voice' in txt()); shot('list')
     ok('the entry card',"singing" in pg.evaluate("Singing.entry()")); ok('his place in the theory lessons is untouched',pg.evaluate("cur()")==pg.evaluate("LEVELS[1].path[0]"))
-    go('learn'); ok('the card is at the top of Learn, above the levels',pg.evaluate("!!(document.querySelector('#singing [data-go=singing]').compareDocumentPosition(document.querySelector('.lv'))&4)")); shot('learn')
+    go('learn/singing'); ok('the card is at the top of the Singing section, above the levels',pg.evaluate("!!(document.querySelector('#singing [data-go=singing]').compareDocumentPosition(document.querySelector('.lv'))&4)")); shot('learn')
     # every page of every lesson
     for n in range(1,26):
       for q in ['singles','singtest','singap']+(['singdo'] if pg.evaluate(f"!!Singing.L[{n}].ex.plan") else []):

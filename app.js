@@ -31,13 +31,15 @@ function earn(p) { const g = S.pts[DEV] = S.pts[DEV] || {}; g[day()] = (g[day()]
 
 /* ---- lessons: the next one opens the day after you pass, at your chosen time ---- */
 const passed = i => S.lessons[i] && S.lessons[i].passed;
-const L = k => k < 50 ? LESSONS[k] : MORE[k], level = () => Coach.level(S), lvl = k => Math.max(1, LEVELS.findIndex(v => v && v.path.includes(k))), path = k => LEVELS[lvl(k)].path, num = k => path(k).indexOf(k) + 1,
-  no = k => k < 50 ? k + 1 : k < 100 ? 0 : num(k), called = k => no(k) ? 'Lesson ' + no(k) : 'Singing lesson', prev = k => path(k)[num(k) - 2];   /* video lessons keep the number said in the video */
-const appraised = n => S.lessons[900 + n], cur = () => LEVELS[level()].path.find(k => !passed(k));   /* undefined when the level's lessons are finished */
+const L = k => k < 50 ? LESSONS[k] : MORE[k], level = () => Coach.level(S), lvl = k => Math.max(1, LEVELS.findIndex(v => v && v.path.includes(k))), sec = k => SECTIONS.find(s => s.les.includes(k)) || SECTIONS[1], no = k => sec(k).les.indexOf(k) + 1,   /* the place in the section, across levels. In Music theory it is the number of the video */
+  called = k => `${sec(k).short} lesson ${no(k)}`, prev = k => { const q = sec(k).les[no(k) - 2]; return q !== undefined && lvl(q) === lvl(k) ? q : undefined; };   /* undefined for the first lesson of a section at each level */
+const appraised = n => S.lessons[900 + n], cur = () => { const l = LEVELS[level()].path.filter(k => !passed(k)), k = l.find(isOpen); return k === undefined ? l[0] : k; };   /* undefined when the level's lessons are finished */
 const count = n => LEVELS[n].path.filter(passed).length;
 /* lessons 53 to 55 joined the path on 24 December 2026. A lesson that was already open to somebody then stays open */
 const ADDED = [53, 54, 55, 109, 110, 111, 113, 114, 209, 210, 211, 212], JOINED = Date.UTC(2026, 11, 25);
-function opens(i) { if (lvl(i) < level() || num(i) === 1) return null; const q = prev(i), old = ADDED.includes(q) && !passed(q) && passed(prev(q)), p = passed(q) || (old && old < JOINED ? old : 0); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
+/* the sections of 25 December 2026 changed what comes before these 4. Anybody who had passed the old one keeps the lesson open */
+const WAS = { 102: 101, 103: 102, 105: 104, 106: 105 }, SECTIONED = Date.UTC(2026, 11, 26);
+function opens(i) { if (lvl(i) < level() || prev(i) === undefined) return null; const q = prev(i), old = ADDED.includes(q) && !passed(q) && passed(prev(q)), was = passed(WAS[i]), p = passed(q) || (old && old < JOINED ? old : 0) || (was && was < SECTIONED ? was : 0); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
 /* the first 2 lessons for the fault a singer is working on open at once, wherever they sit on the path */
 const planLes = () => { const id = S.plan && !S.plan.e ? S.plan.id : ckDone() ? Check.read(ckDone()).list[0].id : ''; return id ? Check.ISSUE[id].les.filter(k => lvl(k) <= level()).slice(0, 2) : []; };
 const isOpen = i => { if (lvl(i) > level()) return false; if (passed(i) || planLes().includes(i)) return true; const o = opens(i); return o === null || (o && now() >= o); };
@@ -62,6 +64,7 @@ function show(html, { tab = '', bare = false } = {}) {
   view.className = bare ? 'bare' : ''; view.innerHTML = (tab ? `<div class="top"><span class="hand">MusicMentor</span><span class="row" style="gap:0"><button class="men" data-go="ask">${ic(CHATI, 25, 2.1)}<span class="hand">Ask</span></button><button data-go="settings" aria-label="Settings">${ic(GEAR, 27, 2.1)}</button></span></div>` : '') + `<div class="in">${html}</div>`; view.scrollTop = 0; nav.hidden = !tab;
   if (tab) nav.innerHTML = Object.entries(TABS).map(([k, [n, d]]) => k === 'practise' ? `<button class="sg" data-go="practise"${tab === k ? ' aria-current="page"' : ''}><i>${ic(d, 25)}</i>${n}</button>` : `<button data-go="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(d, 24, 2.2)}${n}</button>`).join('');
 }
+let learnAt = ''; const here = () => screen === 'learn' && learnAt ? 'learn/' + learnAt : screen;   /* the section a singer is looking at, so coming back to the app does not close it */
 function go(to) { if (leave) { const f = leave; leave = null; f(); } const [n, ...q] = to.split('/'), a = q.length ? q.join('/') : undefined; screen = n; quitTo = ''; if (n !== 'range' && n !== 'piano') afterRange = ''; if (TABS[n] || n === 'settings') home = n; (Screens[n] || Screens.today)(a); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
 const on = (s, f) => { const e = typeof s === 'string' ? $(s) : s; if (e) e.addEventListener('click', f); };
@@ -98,7 +101,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '4.0';
+const VERSION = '4.1';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -115,7 +118,7 @@ async function sync() {
   if (!acct || syncing || !S.name) return; clearTimeout(syncT); syncing = true; dirty = false; const key = acct.key; let ok = false;
   try {
     const j = await api('sync', { key, state: S, tz: TZ });
-    if (acct && acct.key === key) { const was = JSON.stringify(State.clean(S, ANY)); S = { ...State.merge(S, j.state, ANY), alarm: S.alarm }; store(); note(); acct.at = Date.now(); keepAcct(); ok = true; if (JSON.stringify(State.clean(S, ANY)) !== was && !playing && ['today', 'learn', 'progress', 'league'].includes(screen)) go(screen); if (screen === 'account') go('account'); }
+    if (acct && acct.key === key) { const was = JSON.stringify(State.clean(S, ANY)); S = { ...State.merge(S, j.state, ANY), alarm: S.alarm }; store(); note(); acct.at = Date.now(); keepAcct(); ok = true; if (JSON.stringify(State.clean(S, ANY)) !== was && !playing && ['today', 'learn', 'progress', 'league'].includes(screen)) go(here()); if (screen === 'account') go('account'); }
   } catch (e) { dirty = true; if (e.why === 'signin' && acct && acct.key === key) { forget(); toast(SAY.signin); } }
   syncing = false; if (ok && dirty) queueSync();
 }
@@ -254,7 +257,7 @@ const Screens = {
     on('#al', () => { S.alarm = S.time; save(); toast('Alarm noted for ' + clock(S.time)); go(setup ? 'range' : 'settings'); });
   },
   today() {
-    const i = cur(), n = i === undefined ? 0 : num(i), lv = level(), a = active(), m = monday(), { streak: st, first } = stats(), t = day(), fin = !n, open = !fin && isOpen(i), hr = now().getHours();
+    const i = cur(), n = i === undefined ? 0 : no(i), lv = level(), a = active(), m = monday(), { streak: st, first } = stats(), t = day(), fin = !n, open = !fin && isOpen(i), hr = now().getHours();
     const line = !a.size ? 'Welcome. Start here.' : a.has(t) ? 'You showed up today!' : st > 1 ? `${st} days in a row!` : st ? 'Come back for day 2.' : 'No wahala, carry on.';
     const text = fin ? (appraised(lv) ? 'You have finished all 3 levels. Keep singing, because a voice goes rusty.' : `You have finished the ${LEVELS[lv].name} lessons. Now prove it in the appraisal.`) : '';
     const wk = [...'MTWTFSS'].map((c, k) => { const d = day(plus(m, k)), s = a.has(d) ? [DONE, 'done'] : d === t ? [TODAY, 'today'] : d < t && a.size && d >= first ? [MISS, 'missed'] : [LATER, '']; return `<div aria-label="${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][k]} ${s[1]}">${c}${s[0]}</div>`; }).join('');
@@ -263,35 +266,44 @@ const Screens = {
     ${F ? stepsCard(F) : (text ? `<p class="mute" style="font-size:15px">${text}</p>` : '') + todayCard()}
     ${!F || !passed(0) ? '' : fin ? (appraised(lv) ? '' : apCard(lv)) : `<div class="box sun" style="position:relative"><img src="art/${i === 5 ? 'ledger' : 'book'}.webp" alt="" style="position:absolute;right:12px;top:12px;width:104px"><p class="hand" style="font-size:20px">${open ? 'Ready now' : 'Next lesson'}</p><h2 style="padding-right:112px;min-height:64px">${called(i)}: ${esc(L(i).title)}</h2><p class="sm" style="margin:8px 0 12px">${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test</p>${open ? `<button class="btn" data-go="lesson/${i}">Start lesson ${ARROW}</button>` : `<p class="btn line" style="font-size:min(22px,5.3vw)!important;padding:8px!important;gap:8px">${ic('<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>', 21).replace('<svg', '<svg style="color:inherit"')}${when(i)}</p>`}</div>`}
     <div><h3>This week</h3><div class="week">${wk}</div></div>
-    ${bookCard()}${F ? planCard() : `${open ? '' : againCard()}<button class="link" data-go="league" style="justify-content:space-between;padding:0 2px"><span>${weekPts()} points this week</span><span style="text-decoration:underline">League and challenge</span></button>`}
+    ${bookCard()}${F ? planCard() : `${open && !gotToday() ? '' : againCard()}<button class="link" data-go="league" style="justify-content:space-between;padding:0 2px"><span>${weekPts()} points this week</span><span style="text-decoration:underline">League and challenge</span></button>`}
     ${!installed() && isIOS ? '<p class="sm mute">Tip: tap Share, then Add to Home Screen, and open it from there. Progress in Safari stays in Safari.</p>' : ''}</div>`, { tab: 'today' });
   },
+  /* learn = the sections. learn/theory = the lessons of 1 section at the singer's level. learn/theory/2 = the same at level 2 */
   learn(a) {
-    const lv = level(), n = LEVELS[+a] ? +a : lv, v = LEVELS[n], c = cur(), P = v.path, d = count(n), shut = n > lv, far = Math.max(0, P.indexOf(c)) + 3;   /* the next 3 locked lessons show; the rest wait behind a button */
+    const [id, at] = String(a || '').split('/'), z = SECTIONS.find(s => s.id === id && s.les.length), lv = level(), c = cur(); learnAt = z ? a : '';
+    if (!z) {
+      const v = LEVELS[lv], d = count(lv), extra = singingEntry() ? 25 : 0;
+      show(`<div class="row between"><div class="grow"><h1>Your lessons</h1><p class="say">Pick a section.</p></div><img src="art/book.webp" alt="" style="width:92px"></div>
+      <div class="stack" id="secs" style="gap:12px;margin-top:14px">${SECTIONS.map(s => { const next = c !== undefined && sec(c) === s, n = s.les.filter(passed).length, all = s.les.length + (s.id === 'singing' ? extra : 0);
+        return s.les.length ? row('learn/' + s.id, next ? 'Next for you' : '', s.name, `${s.about}<br><b>${n ? `${n} of ${all} done` : all + ' lessons'}</b>`, next ? 'sun' : 'card') : `<div class="box card mute" data-soon style="border-style:dashed"><b style="font:800 19px/1.2 var(--serif)">${s.name}</b><br><span class="sm">${s.about}<br><b>Coming soon</b></span></div>`; }).join('')}</div>
+      <h3 class="sh">Your level: ${v.name}</h3>${appraised(lv) ? `<div class="box card"><p class="sm">Appraisal passed: ${GRADES[appraised(lv).score]}. <button data-go="appraise/${lv}" style="text-decoration:underline">Take it again</button></p></div>` : c === undefined ? apCard(lv) : `<div class="box card"><b>${d} of ${v.path.length} ${v.name} lessons done</b><p class="sm" style="margin-top:4px">Finish them in every section, then the ${v.name} appraisal opens.</p>${lv === 1 ? '<button class="link" data-go="appraise/1" style="text-decoration:underline">Already sing well? Take the Beginner appraisal now</button>' : ''}</div>`}`, { tab: 'learn' });
+      return;
+    }
+    const has = [1, 2, 3].filter(q => z.les.some(k => lvl(k) === q)), n = has.includes(+at) ? +at : has.includes(lv) ? lv : has[has.length - 1], v = LEVELS[n], P = z.les.filter(k => lvl(k) === n), d = P.filter(passed).length, shut = n > lv, nx = P.find(k => !passed(k)), far = Math.max(0, P.indexOf(nx)) + 3;   /* the next 3 locked lessons show; the rest wait behind a button */
     const more = P.filter((k, i) => i > far && !passed(k) && (shut || !isOpen(k))).length;
-    show(`<div class="row between"><div class="grow"><h1>Your lessons</h1><p class="say">${shut ? `Opens after ${LEVELS[n - 1].name}.` : d === P.length ? 'All done.' : d ? `${d} down, ${P.length - d} to go.` : `${P.length} lessons ready.`}</p></div><img src="art/book.webp" alt="" style="width:92px"></div>
-    ${singingEntry()}<div class="lv" role="group" aria-label="Level">${[1, 2, 3].map(q => `<button data-go="learn/${q}"${q === n ? ' aria-current="true"' : ''}>${LEVELS[q].name}</button>`).join('')}</div>
-    <p class="mute" style="font-size:15px;margin:12px 0 16px">${v.about} A note counts as in tune within ${v.limit}.</p>
+    show(`${back('learn')}<div class="row between"><div class="grow"><h1>${z.name}</h1><p class="say">${shut ? `Opens after ${LEVELS[n - 1].name}.` : d === P.length ? 'All done here.' : d ? `${d} down, ${P.length - d} to go.` : `${P.length} ${P.length === 1 ? 'lesson' : 'lessons'} ready.`}</p></div><img src="art/${z.id === 'theory' ? 'book' : 'mic'}.webp" alt="" style="width:${z.id === 'theory' ? 92 : 70}px"></div>
+    ${z.id === 'singing' ? singingEntry() : ''}<div class="lv" role="group" aria-label="Level">${has.map(q => `<button data-go="learn/${z.id}/${q}"${q === n ? ' aria-current="true"' : ''}>${LEVELS[q].name}</button>`).join('')}</div>
+    <div style="height:16px"></div>
     <ol class="path">${P.map((k, i) => { const l = L(k), line = '<i></i>', s = S.lessons[k], ready = !shut && isOpen(k), kind = l.body && !l.video ? 'Read and listen' : 'Watch';
       if (passed(k)) return `<li><div class="dot">${DONE}${line}</div><button class="txt" data-go="lesson/${k}"><h3>${esc(l.title)}</h3><p class="sm mute">Passed ${s.score}/3. Tap to see it again.</p></button></li>`;
-      if (k === c && ready) return `<li><div class="dot"><div class="num">${no(k) || '♪'}</div>${line}</div><div class="txt"><div class="box sun"><h2 style="font-size:24px">${esc(l.title)}</h2><p class="sm" style="margin:5px 0 12px">${l.mins} min, then a 3-question test</p><button class="btn" data-go="lesson/${k}">${kind} ${ARROW}</button></div></div></li>`;
+      if (k === nx && ready) return `<li><div class="dot"><div class="num">${no(k)}</div>${line}</div><div class="txt"><div class="box sun"><h2 style="font-size:24px">${esc(l.title)}</h2><p class="sm" style="margin:5px 0 12px">${l.mins} min, then a 3-question test</p><button class="btn" data-go="lesson/${k}">${kind} ${ARROW}</button></div></div></li>`;
       if (ready) return `<li><div class="dot">${LATER}${line}</div><button class="txt" data-go="lesson/${k}"><h3>${esc(l.title)}</h3><p class="sm mute">Open. Take it any time.</p></button></li>`;
-      return `<li class="mute${i > far ? ' far" hidden' : '"'}><div class="dot">${LOCK}${line}</div><div class="txt"><h3>${esc(l.title)}</h3><p class="sm">${k === c ? when(k) : i ? `Opens after ${called(prev(k)).toLowerCase()}${no(prev(k)) ? '' : ', ' + L(prev(k)).title}` : `Opens after the ${LEVELS[n - 1].name} appraisal`}</p></div></li>`; }).join('')}
+      return `<li class="mute${i > far ? ' far" hidden' : '"'}><div class="dot">${LOCK}${line}</div><div class="txt"><h3>${esc(l.title)}</h3><p class="sm">${k === nx ? when(k) : prev(k) !== undefined && !shut ? `Opens after lesson ${no(prev(k))}` : `Opens after the ${LEVELS[n - 1].name} appraisal`}</p></div></li>`; }).join('')}
       ${more > 1 ? `<li id="mr"><div class="dot"><i></i></div><div class="txt"><button class="btn line" id="all" style="min-height:48px;font-size:21px!important">See ${more} more lessons</button></div></li>` : ''}
-      <li${apOpen(n) || appraised(n) ? '' : ' class="mute"'}><div class="dot">${appraised(n) ? DONE : apOpen(n) ? TODAY : LOCK}</div><div class="txt">${appraised(n) ? `<h3>${v.name} appraisal</h3><p class="sm">Passed: ${GRADES[appraised(n).score]}. <button data-go="appraise/${n}" style="text-decoration:underline">Take it again</button></p>` : apOpen(n) && c === undefined ? apCard(n) : `<h3>${v.name} appraisal</h3><p class="sm">Opens when you have passed every lesson here.</p>`}</div></li></ol>
-    ${n === 1 && lv === 1 && c !== undefined ? '<button class="link" data-go="appraise/1" style="text-decoration:underline">Already sing well? Take the Beginner appraisal now</button>' : ''}`, { tab: 'learn' });
+    </ol>`, { tab: 'learn' });
     const all = () => { view.querySelectorAll('.far').forEach(e => { e.hidden = false; }); const m = $('#mr'); if (m) m.remove(); }; if (more === 1) all(); on('#all', all);
   },
   lesson(n) {
-    const i = +n, l = L(i); if (!l || !isOpen(i)) return go('learn');
+    const i = +n, l = L(i); if (!l || !isOpen(i)) return go(l ? 'learn/' + sec(i).id : 'learn');
     if (l.body) return read(i, l);
     const f = 'video/L' + String(i + 1).padStart(2, '0');
-    show(`${back('learn')}<p class="hand" style="font-size:21px;color:var(--rust)">${called(i)}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1><video controls playsinline preload="none" poster="${f}.webp" src="${f}.mp4"></video><p class="sm mute" id="verr" hidden style="margin-top:8px">The video needs data to load. The points below cover the same lesson.</p>
+    show(`${back('learn/' + sec(i).id)}<p class="hand" style="font-size:21px;color:var(--rust)">${called(i)}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1><video controls playsinline preload="none" poster="${f}.webp" src="${f}.mp4"></video><p class="sm mute" id="verr" hidden style="margin-top:8px">The video needs data to load. The points below cover the same lesson.</p>
     ${lessonEnd(i, l)}`, { bare: true });
     const v = $('video'); v.addEventListener('error', () => { $('#verr').hidden = false; }); leave = () => v.pause();
   },
   test(n) {
-    const i = +n, l = L(i); if (!l || !isOpen(i)) return go('learn');
+    const i = +n, l = L(i); if (!l || !isOpen(i)) return go(l ? 'learn/' + sec(i).id : 'learn');
     const old = due().filter(q => q[0] !== i).slice(0, 2), list = [...old, ...[0, 1, 2].map(j => [i, j])]; let k = 0, right = 0;
     const ask = () => {
       const [ql, j] = list[k], was = k < old.length;
@@ -464,12 +476,14 @@ const stepsCard = l => { const at = l.findIndex(x => !x[2]); return `<div class=
 /* room on Learn for the Singing lessons section, which lives in singing.js: it only has to define Singing.entry(), returning the HTML of its card. Nothing shows until it does */
 const singingEntry = () => { const h = typeof Singing !== 'undefined' && Singing.entry ? Singing.entry() : ''; return h ? `<div id="singing" style="margin-top:16px">${h}</div>` : ''; };   /* empty while the section is hidden */
 /* after the first steps: 3 things a day, in order. A singer can tap any of them; the first one not done is the big one. During a 14-day plan, the plan takes the place of the exercise */
+const gotToday = () => Object.keys(S.lessons).some(k => S.lessons[k].passed && day(new Date(S.lessons[k].passed)) === day());
 function todaySteps() {
   const i = cur(), lv = level(), t = day(), l = [{ h: 'Warm up', s: 'About 4 minutes. Your voice will thank you.', ok: warmToday(), to: 'warm', b: 'Start' }];
-  const got = Object.keys(S.lessons).some(k => S.lessons[k].passed && day(new Date(S.lessons[k].passed)) === t);
+  const got = gotToday();
   if (i === undefined) { if (!appraised(lv)) { const w = apWait(lv); l.push(w ? { h: LEVELS[lv].name + ' appraisal', s: 'Try again ' + w, wait: 1, to: 'appraise/' + lv } : { h: LEVELS[lv].name + ' appraisal', s: '3 exercises and 10 questions. No help.', to: 'appraise/' + lv, b: 'Take the appraisal' }); } }
+  else if (got) l.push({ h: "Today's lesson", s: `Next: ${esc(L(i).title)}. Want more today? Pick a section`, ok: 1, to: 'learn' });   /* 1 lesson a day is suggested, even when another section has one open */
   else if (isOpen(i)) l.push({ h: `${called(i)}: ${esc(L(i).title)}`, s: `${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test`, to: 'lesson/' + i, b: 'Start lesson', img: 'book' });
-  else l.push({ h: got ? "Today's lesson" : 'Your next lesson', s: `${called(i)}: ${esc(L(i).title)}. ${when(i)}`, ok: got, wait: !got, to: 'learn' });
+  else l.push({ h: 'Your next lesson', s: `${called(i)}: ${esc(L(i).title)}. ${when(i)}`, wait: 1, to: 'learn' });
   const w = planNow(); if (w && !S.plan.e) l.push(w.test ? { h: 'Take your re-test', s: 'Did the 14 days work? Find out now.', to: 'retest', b: 'Start' } : { h: `Your plan, day ${w.n} of 14`, s: w.doneToday ? 'Done for today' : esc(w.stage.h), ok: w.doneToday, to: 'plan', b: 'Open it' });
   else { const nx = nextEx(), c = Coach.note(S); l.push(S.range ? { h: 'Sing', s: `${nx.title}. 1 minute.${c.id && c.id !== 'none' && !c.need ? ' Your coach noticed: ' + esc(c.h) : ''}`, ok: S.takes.some(k => k.d === t), to: 'sing/' + nx.id, b: 'Sing it', img: 'mic' } : { h: 'Find your range', s: 'So every exercise fits your voice. 1 minute.', to: 'range', b: 'Do it now' }); }
   return l;
@@ -502,11 +516,16 @@ const lessonEnd = (i, l) => `<h3 style="margin:22px 0 10px">Hold on to this</h3>
 const playNotes = a => Voice.play(a.flatMap((m, j) => [].concat(m).map((q, _, c) => ({ m: q, at: j * .8, len: c.length > 1 ? 1.5 : .76, v: c.length > 1 ? 1.15 / c.length : 1 }))));
 function read(i, l) {
   let snd = null; leave = () => { snd && snd.stop(); const v = $('video'); if (v) v.pause(); };
-  show(`${back('learn')}<p class="hand" style="font-size:21px;color:var(--rust)">${LEVELS[lvl(i)].name}, ${called(i).toLowerCase()}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1>${l.video ? `<video controls playsinline preload="none" poster="video/${l.video}.webp" src="video/${l.video}.mp4" style="margin-bottom:18px"></video>` : ''}<div class="stack" style="gap:16px;font-size:17px;line-height:1.5">${l.body.map(([t, p, b], j) => `<div><p>${esc(t)}</p>${p ? `<button class="btn line" data-h="${j}" style="margin-top:10px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 24).replace('<svg', '<svg style="color:inherit"')}${esc(b)}</button>` : ''}</div>`).join('')}</div>${lessonEnd(i, l)}`, { bare: true });
+  show(`${back('learn/' + sec(i).id)}<p class="hand" style="font-size:21px;color:var(--rust)">${LEVELS[lvl(i)].name}, ${called(i).toLowerCase()}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1>${l.video ? `<video controls playsinline preload="none" poster="video/${l.video}.webp" src="video/${l.video}.mp4" style="margin-bottom:18px"></video>` : ''}<div class="stack" style="gap:16px;font-size:17px;line-height:1.5">${l.body.map(([t, p, b], j) => `<div><p>${esc(t)}</p>${p ? `<button class="btn line" data-h="${j}" style="margin-top:10px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 24).replace('<svg', '<svg style="color:inherit"')}${esc(b)}</button>` : ''}</div>`).join('')}</div>${lessonEnd(i, l)}`, { bare: true });
   view.querySelectorAll('[data-h]').forEach(b => on(b, () => { if (snd) snd.stop(); snd = playNotes(l.body[+b.dataset.h][1]); }));
 }
 /* what comes after lesson i is passed */
-function after(i) { const c = cur(); return lvl(i) < level() ? '' : c === undefined ? `That was the last ${LEVELS[lvl(i)].name} lesson. The appraisal is open.` : isOpen(c) ? `${called(c)} is open now: ${esc(L(c).title)}.` : `${called(c)}, ${esc(L(c).title)}, opens tomorrow at ${clock(S.time)}.`; }
+function after(i) {
+  if (lvl(i) < level()) return ''; const c = cur(), z = sec(i), k = z.les.find(q => lvl(q) === lvl(i) && !passed(q));
+  if (c === undefined) return `That was the last ${LEVELS[lvl(i)].name} lesson. The appraisal is open.`;
+  if (k === undefined) return `That was the last ${LEVELS[lvl(i)].name} lesson in ${z.name}. The other sections still have some for you.`;
+  return isOpen(k) ? `${called(k)} is open now: ${esc(L(k).title)}.` : `${called(k)}, ${esc(L(k).title)}, opens tomorrow at ${clock(S.time)}.`;
+}
 /* Beginner can be taken on day 1 by somebody who already sings well */
 const apOpen = n => n <= level() && (n === 1 || count(n) === LEVELS[n].path.length);
 const apWait = n => { const f = (disk.get('.apfail') || {})[n], o = f && new Date(f + WAIT); return o && now() < o ? (day(o) === day() ? 'later today' : day(o) === day(plus(now(), 1)) ? 'tomorrow' : 'on ' + o.toLocaleDateString('en-GB', { weekday: 'long' })) + ' at ' + clock(String(o.getHours()).padStart(2, '0') + ':' + String(o.getMinutes()).padStart(2, '0')) : ''; };
@@ -617,7 +636,7 @@ Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens);
 for (const [n, lv] of [['lesson', k => lvl(+k)], ['test', k => lvl(+k)], ['appraise', k => +k], ['sing', k => (Voice.EX.find(e => e.id === k) || {}).lv]]) { const f = Screens[n]; Screens[n] = function (a, o) { return shutOut(lv(a)) ? go('access') : f.call(this, a, o); }; }
 
 /* ---- start ---- */
-document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range', 'camera', 'track', 'beat', 'warm'].includes(screen)) go(quitTo || afterRange || (screen === 'warm' ? 'warm' : screen === 'beat' ? 'rhythm' : 'practise')); else if (!document.hidden) { if (['today', 'learn'].includes(screen)) go(screen); if (acct) sync(); } else if (dirty) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range', 'camera', 'track', 'beat', 'warm'].includes(screen)) go(quitTo || afterRange || (screen === 'warm' ? 'warm' : screen === 'beat' ? 'rhythm' : 'practise')); else if (!document.hidden) { if (['today', 'learn'].includes(screen)) go(here()); if (acct) sync(); } else if (dirty) sync(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');
 if (navigator.storage && navigator.storage.persist && S.name) navigator.storage.persist();
 /* arriving from the old address with progress in the link */

@@ -9,8 +9,19 @@
 'use strict';
 const LEVELS = [null,
   { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 53, 3, 4, 54, 5, 6, 7, 55, 8, 9, 10, 11, 12, 13, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
-  { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 102, 103, 113, 104, 109, 105, 106, 114, 107, 110, 108, 111, 112], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
-  { name: 'Advanced', limit: 'less than a third of a semitone', path: [201, 202, 203, 209, 204, 205, 211, 206, 210, 207, 212, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
+  { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 109, 204, 103, 107, 113, 104, 110, 106, 114, 108, 111, 102, 105, 112], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
+  { name: 'Advanced', limit: 'less than a third of a semitone', path: [201, 202, 203, 209, 205, 211, 206, 210, 207, 212, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
+/* The Learn page (Joshua, 25 December 2026): 5 sections, with no limit on how many lessons a section holds. A lesson sits in 1 section only.
+   les = the order inside the section. A lesson opens the day after the one before it in the same section and level, so nobody waits for a theory lesson to go on with singing.
+   Music theory follows the order of the videos: place 17 is video L17 and so on to 23, so what a video says comes next is what comes next. Keep it that way when a video is added.
+   The 25 singing videos (singing.js) stay together in their own order for the same reason. A section with no lessons shows as coming soon.
+   path in LEVELS above mixes the sections; it only decides which lesson Today suggests. A lesson must be in both */
+const SECTIONS = [
+  { id: 'singing', name: 'Singing', short: 'Singing', about: 'Breath, tone, high notes, runs and care for your voice', les: [51, 53, 54, 55, 109, 110, 111, 112, 209, 205, 211, 206, 207, 212, 208] },
+  { id: 'theory', name: 'Music theory', short: 'Theory', about: 'Notes, rhythm, scales, keys and chords', les: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 101, 204, 103, 113, 104, 106, 114, 102, 105, 201, 202, 203] },
+  { id: 'ear', name: 'Ear and harmony', short: 'Harmony', about: 'Match a note, hold your part and stay in key', les: [52, 107, 108, 210] },
+  { id: 'psychology', name: 'Music psychology', about: 'Nerves, confidence and practice that sticks', les: [] },
+  { id: 'spirituality', name: 'Music spirituality', about: 'Worship, purpose and the life behind your songs', les: [] }];
 const MORE = {
   51: { title: 'Breathing for singing', mins: 3, body: [
     ['Put one hand on your belly and one on your chest, then breathe in. Which hand moved first? If your chest and shoulders went up, that is clavicular breathing. It is shallow, and it makes your neck tight.'],

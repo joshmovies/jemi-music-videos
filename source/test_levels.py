@@ -26,12 +26,12 @@ try:
     ok('old progress kept, new lesson offered',a.evaluate("[level(),cur(),count(1),isOpen(4),isOpen(5)].join()")=='1,51,5,true,true',a.evaluate("[level(),cur(),count(1),isOpen(4),isOpen(5)].join()"))
     go(a,'exercises'); t=txt(a); ok('scale stays open because it was sung','Doh to doh' in t and 'Jump the octave' not in t and 'Opens after the Beginner appraisal' in t,t); sh(a,'practise')
     a.evaluate("go('sing/octave')"); ok('locked exercise refused',a.evaluate('screen')=='practise'); a.evaluate("go('lesson/101')"); ok('locked lesson refused',a.evaluate('screen')=='learn'); a.evaluate("go('appraise/2')"); ok('locked appraisal refused',a.evaluate('screen')=='learn')
-    go(a,'learn'); sh(a,'learn1'); go(a,'learn/2'); sh(a,'learn2_locked'); go(a,'lesson/51'); sh(a,'read'); go(a,'lesson/6'); ok('lesson 7 still waits for lesson 6',a.evaluate('screen')=='learn')
+    go(a,'learn/theory'); sh(a,'learn1'); go(a,'learn/theory/2'); sh(a,'learn2_locked'); go(a,'lesson/51'); sh(a,'read'); go(a,'lesson/6'); ok('lesson 7 still waits for lesson 6',a.evaluate('screen')=='learn')
     def test(pg,k):
         go(pg,'test/%d'%k)
         for q in range(3): pg.wait_for_selector('.opt'); pg.evaluate("k=>{const h=document.querySelector('h1').textContent,q=L(k).test.find(t=>t.q===h);[...document.querySelectorAll('.opt')].find(o=>o.textContent===q.a[0]).click()}",k); pg.click('#nx')
         pg.wait_for_selector('.pop')
-    test(a,51); ok('passing says what is next','Singing lesson is open now: How to match a note' in txt(a),txt(a))
+    test(a,51); ok('passing says what is next','Singing lesson 2, Warm up before you sing, opens tomorrow' in txt(a),txt(a))
     # beginner appraisal on day 1, badly, then well
     def exam(pg,n,off,right=10,stop=False):
         pg.evaluate("o=>{OFF=o}",off); go(pg,'appraise/%d'%n); pg.click('#ga')
@@ -61,8 +61,8 @@ try:
     go(s,'today'); ok('finished singer','all 3 levels' in txt(s),txt(s)); go(s,'learn'); sh(s,'learn3'); go(s,'progress'); sh(s,'progress'); s.evaluate("OFF=0"); go(s,'sing/chrom'); sh(s,'sing3'); go(s,'practise'); sh(s,'practise3'); go(s,'lesson/203'); s.click('[data-h="1"]'); go(s,'lesson/106'); s.click('[data-h="1"]')
     # curriculum videos: 14 to 16 in Beginner, 17 and 18 on top of reading lessons
     go(s,'lesson/101'); ok('video sits on top of the text',s.locator('video[src="video/L17.mp4"]').count()==1 and s.locator('[data-h]').count()==2); go(s,'lesson/204'); ok('18 too',s.locator('video[src="video/L18.mp4"]').count()==1); [(go(s,'lesson/%d'%k),ok('video '+v,s.locator('video[src="video/%s.mp4"]'%v).count()==1)) for k,v in ((103,'L19'),(113,'L20'),(104,'L21'),(106,'L22'),(114,'L23'))]
-    go(s,'learn/1'); ok('new video lessons show and the level stays','Time signatures made simple' in txt(s) and s.evaluate("[level(),lvl(13),no(13),isOpen(15)].join()")=='3,1,14,true',txt(s))
-    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52,53,54,55]})); n.evaluate("disk.set('.warm',day())"); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'today'); ok('15 waits a day','Lesson 15' in txt(n) and 'opens tomorrow' in txt(n).lower(),txt(n)); go(n,'lesson/13'); sh(n,'l14')
+    go(s,'learn/theory/1'); ok('new video lessons show and the level stays','Time signatures made simple' in txt(s) and s.evaluate("[level(),lvl(13),no(13),isOpen(15)].join()")=='3,1,14,true',txt(s))
+    n=phone(dict(lessons={str(k):dict(passed=old,score=3) for k in list(range(13))+[51,52,53,54,55]})); n.evaluate("disk.set('.warm',day())"); go(n,'today'); ok('somebody who finished the 13 gets lesson 14','Theory lesson 14' in txt(n) and 'Start lesson' in txt(n),txt(n)); test(n,13); go(n,'learn/theory'); ok('15 waits a day',"What the band's finger signs mean" in txt(n) and 'opens tomorrow' in txt(n).lower(),txt(n)); go(n,'lesson/13'); sh(n,'l14')
     # nothing is lost through the online copy or the progress code
     ok('survives the online copy',s.evaluate("Coach.level(State.merge(S,State.clean(JSON.parse(JSON.stringify(S)))))")==3); ok('survives the progress code',s.evaluate("Coach.level(readCode(makeCode()))")==3)
     ok('no page errors',not [e for e in errs],errs)

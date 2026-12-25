@@ -23,19 +23,19 @@ try:
     g.click('#view .btn'); g.click('.back'); ok('back goes to Today',g.evaluate('screen')=='today')
     g.evaluate("S.takes.push({t:Date.now(),d:day(),x:'hold',s:70});save();go('today')"); ok('all done, 1 extra','today done' in txt(g) and g.locator('[data-go=checkup]').count()==1 and g.locator('#view .btn').count()==0,txt(g)); sh(g,'done')
     # a lesson that opens tomorrow does not hold up the day
-    w=phone(dict(time='23:59',lessons={**LS,**{k:dict(passed=ms-1000,score=3) for k in ['1']}})); ok('waiting lesson counts as done today' ,'of 3 done' in txt(w) and 'pens' in txt(w),txt(w))
-    ok('says when the next one opens','opens tomorrow' in txt(w).lower(),txt(w))
-    go(w,'learn'); ok('no empty gap while the singing lessons are hidden',w.locator('#singing').count()==0); w.evaluate("Singing.entry=()=>row('learn','','Singing lessons','How to use your voice','mint')"); go(w,'learn'); ok('room for Singing lessons',w.locator('#singing button').count()==1); sh(w,'singing_slot')
+    w=phone(dict(time='23:59',lessons={**LS,**{k:dict(passed=ms-1000,score=3) for k in ['1']}})); ok('waiting lesson counts as done today' ,'1 of 3 done' in txt(w) and "Today's lesson" in txt(w),txt(w))
+    ok('says what is next','Next: How to match a note' in txt(w),txt(w)); go(w,'learn/theory'); ok('says when the next one opens','opens tomorrow' in txt(w).lower(),txt(w))
+    go(w,'learn'); ok('no empty gap while the singing lessons are hidden',w.locator('#singing').count()==0); w.evaluate("Singing.entry=()=>row('learn','','Singing lessons','How to use your voice','mint')"); go(w,'learn/singing'); ok('room for Singing lessons',w.locator('#singing button').count()==1); sh(w,'singing_slot')
     # everything can still be reached
     seen=set()
-    for s in ['today','learn','practise','progress','league','settings','exercises']: go(g,s); seen|=set(x.split('/')[0] for x in g.evaluate("[...document.querySelectorAll('[data-go]')].map(b=>b.dataset.go)"))
+    for s in ['today','learn','learn/theory','practise','progress','league','settings','exercises']: go(g,s); seen|=set(x.split('/')[0] for x in g.evaluate("[...document.querySelectorAll('[data-go]')].map(b=>b.dataset.go)"))
     want={'ask','settings','league','songs','free','track','piano','rhythm','camera','exercises','warm','range','badges','checkup','challenge','proof','recordings','lesson','appraise','book','shop'}
     g.evaluate("go('progress')"); g.wait_for_timeout(400); seen|=set(g.evaluate("[...document.querySelectorAll('[data-go]')].map(b=>b.dataset.go.split('/')[0])")); ok('nothing lost',not want-seen-{'recordings'},want-seen)
     for s in ['today','learn','practise','progress']: go(g,s); g.click('.men'); ok('mentor from '+s,g.evaluate('screen')=='ask'); g.click('.back'); ok('and back to '+s,g.evaluate('screen')==s,g.evaluate('screen'))
     go(g,'today'); g.click('text=League and challenge'); g.click('.back'); ok('league back to Today',g.evaluate('screen')=='today'); go(g,'progress'); g.click('text=League and challenge'); g.click('.back'); ok('league back to Progress',g.evaluate('screen')=='progress')
-    go(g,'learn'); a=g.locator('.path li:visible').count(); g.click('#all'); ok('see all lessons',g.locator('.path li:visible').count()>a and g.locator('#all').count()==0); go(g,'learn/2'); sh(g,'learn2')
+    go(g,'learn/theory'); a=g.locator('.path li:visible').count(); g.click('#all'); ok('see all lessons',g.locator('.path li:visible').count()>a and g.locator('#all').count()==0); go(g,'learn/theory/2'); sh(g,'learn2')
     go(g,'practise'); sh(g,'sing')
-    s=phone(w=320,h=568); [ (go(s,k),sh(s,'small_'+k)) for k in ['today','learn','practise','progress','league']]
+    s=phone(w=320,h=568); [ (go(s,k),sh(s,'small_'+k.replace('/','_'))) for k in ['today','learn','practise','progress','league']]
     b.close()
 finally: srv.kill()
 print('errors',errs); print('FAILED' if bad or errs else 'ALL PASSED',bad)
