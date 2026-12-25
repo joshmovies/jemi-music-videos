@@ -41,4 +41,4 @@ Sources for the health lines and drills: NIDCD "Hoarseness" and "Taking care of 
 Check-up answers stay on the phone (`.ck`). Only numbers go online (`checks` and `plan` in state.js). The Results tab counts finished plans with no names. If any of this changes, change the privacy screen in train.js as well.
 
 Lesson videos here are small copies of the ones in the `main` branch.
-- `guide.js`: the "Watch this first" pop-up with an 80-second video (`video/guide-1.mp4`) for new singers. `ON` at the top is the switch; with `ON = false` it only opens from the address with `#guide`. Test: `source/test_guide.py`. The video is made in ai-sales-video-kit (branch music-theory-wip): `lessons/GUIDE`
+- `guide.js`: the "Watch this first" pop-up with an 80-second video (`video/guide-1.mp4`). It covers the app each time it opens, for everybody, until they have watched it to the end. `ON` at the top is the switch. `source/serve_test.js` keeps it out of the other tests unless GUIDE=1. Test: `source/test_guide.py`. The video is made in ai-sales-video-kit (branch music-theory-wip): `lessons/GUIDE`

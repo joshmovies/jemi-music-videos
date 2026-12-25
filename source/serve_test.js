@@ -6,5 +6,5 @@ http.createServer((q, s) => {
   const u = q.url.split('?')[0];
   if (u === '/api') { let b = ''; q.on('data', d => b += d); q.on('end', () => { s.setHeader('access-control-allow-origin', '*'); s.end(JSON.stringify(g.post(b))); }); return; }
   if (u === '/peek') return s.end(JSON.stringify({ mail: g.mail, singers: g.sheet('Singers'), tabs: Object.fromEntries(Object.values(g.books)[0].s.map(x => [x.n, x.d])), phones: g.sheet('Phones'), signins: g.sheet('Sign-ins').length, pushes: g.pushes.length, errors: g.errors }));
-  fs.readFile(path.join(R, u === '/' ? 'index.html' : u), (e, d) => { if (e) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', T[path.extname(u) || '.html'] || 'text/plain'); s.end(d); });
+  fs.readFile(path.join(R, u === '/' ? 'index.html' : u), (e, d) => { if (e) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', T[path.extname(u) || '.html'] || 'text/plain'); s.end(/guide\.js$/.test(u) && !process.env.GUIDE ? String(d).replace('ON = true', 'ON = false') : d); });
 }).listen(+process.argv[2] || 8140);

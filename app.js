@@ -98,7 +98,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '3.9';
+const VERSION = '4.0';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -633,6 +633,6 @@ if (inbound) {
 const pend = disk.get('.pend');   /* the app may restart while the singer is reading the code in their mail */
 const wantTo = new URLSearchParams(location.search).get('paid') ? 'paid' : /^#(book|shop)$/.test(location.hash) ? location.hash.slice(1) : ''; if (wantTo) history.replaceState(null, '', location.pathname);
 go(arrived ? 'arrived' : wantTo ? wantTo : !acct && pend && Date.now() - pend.t < 9e5 ? 'account' : S.name ? 'today' : 'welcome');
-if (['welcome', 'today'].includes(screen)) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
+if (!['account', 'paid'].includes(screen)) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
 if (!arrived) checkMoved();
 note(); if (acct) { sync(); checkPush(); } getShop(); setTimeout(setVoices, 400);

@@ -3,7 +3,7 @@ import subprocess, time, sys, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 R=Path(__file__).parent.parent; OUT=Path('/home/claude/shots'); OUT.mkdir(exist_ok=True)
-srv=subprocess.Popen(['python3','-m','http.server','8152','-d',str(R)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+srv=subprocess.Popen(['node',str(R/'source/serve_test.js'),'8152'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
 bad=[]; errs=[]
 def ok(n,c,x=''): print('ok  ' if c else 'FAIL',n,'' if c else str(x)[:400]); (c or bad.append(n))
 RULES="""()=>{const s=State.fresh(),o=[],T='2026-12-23';const d=t=>State.due(s,t).join();
