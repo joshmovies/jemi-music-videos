@@ -278,7 +278,7 @@ const Screens = {
   learn(a) {
     const [id, at] = String(a || '').split('/'), z = SECTIONS.find(s => s.id === id && s.les.length), lv = level(), c = cur(); learnAt = z ? a : '';
     if (!z) {
-      const v = LEVELS[lv], d = count(lv), extra = singingEntry() ? 25 : 0;
+      const v = LEVELS[lv], d = count(lv), extra = singingEntry() ? Singing.L.length - 1 : 0;
       show(`<div class="row between"><div class="grow"><h1>Your lessons</h1><p class="say">Pick a section.</p></div><img src="art/book.webp" alt="" style="width:92px"></div>
       <div class="stack" id="secs" style="gap:12px;margin-top:14px">${SECTIONS.map(s => { const next = c !== undefined && sec(c) === s, n = s.les.filter(passed).length, all = s.les.length + (s.id === 'singing' ? extra : 0);
         return s.les.length ? row('learn/' + s.id, next ? 'Next for you' : '', s.name, `${s.about}<br><b>${n ? `${n} of ${all} done` : all + ' lessons'}</b>`, next ? 'sun' : 'card') : `<div class="box card mute" data-soon style="border-style:dashed"><b style="font:800 19px/1.2 var(--serif)">${s.name}</b><br><span class="sm">${s.about}<br><b>Coming soon</b></span></div>`; }).join('')}</div>

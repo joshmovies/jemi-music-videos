@@ -33,5 +33,5 @@ try:
             if r['same']: ok(f'Today gives {n} after {v} ({how})',r['cur']==z and r['open'] and r['title'] in r['after'],r)
             else: ok(f'{v}: the app says {n} opens after the appraisal ({how})',r['title'] in r['after'] and 'appraisal' in r['after'],r)
 finally: srv.kill()
-order=[int(k[1:]) for k in NEXT if k[0]=='S']; ok('every singing video is in 1 level',sorted(order)==list(range(1,26)))
+order=[int(k[1:]) for k in NEXT if k[0]=='S']; ok('every singing video is in 1 level',sorted(order)==list(range(1,len(order)+1)) and len(order)>=25)
 ok('no page errors',not errs,errs); print('FAILED' if bad else 'ALL GOOD',bad); sys.exit(bool(bad))

@@ -7,7 +7,7 @@ const pts = x => { const o = []; for (let i = 0; i + 2048 < x.length; i += 800) 
 const M = (n, x) => S.measure(S.L[n], pts(x)), D = n => ({ ...S.L[n] });
 /* lessons */
 const text = l => [...l.body.map(b => b[0]), ...l.points, l.sing, l.home, ...l.test.map(t => t.why)].join('\n'), sung = require('fs').readdirSync(path.join(__dirname, '../voice'));
-ok('25 lessons', S.L.length === 26);
+ok('25 lessons or more', S.L.length >= 26); { const ids = Array.from({ length: 225 }, (_, i) => S.id(i + 1, 'b')); ok('room for 225 lessons, each mark with its own name', new Set(ids).size === 225 && ids.every((x, i) => St.clean({ name: 'x', rub: St.RUB, best: { [x]: 50 } }).best[x] === 50 && S.num(x)[0] === i + 1 && S.num(x)[1] === 'b') && S.id(1) === 'slaa' && S.id(25, 'b') === 'slyb'); }
 S.L.slice(1).forEach((l, i) => {
   const n = i + 1, e = []; if (l.test.length !== 3 || l.test.some(t => t.a.length !== 3 || new Set(t.a).size !== 3 || !t.why)) e.push('test'); if (l.points.length !== 3 || !l.sing || !l.home) e.push('points'); if (l.rec.q.length < 3 || l.rec.q.length > 4 || l.rec.q.some(q => q.length < 3 || q.slice(1).some(a => a.length !== 3 || ![0, 1, 2].includes(a[1]) || (a[1] !== 1 && !a[2])))) e.push('questions');
   if (text(l).length > 3400) e.push('too long for the mentor: ' + text(l).length); if (/[\u2013\u2014]/.test(JSON.stringify(l))) e.push('long dash');

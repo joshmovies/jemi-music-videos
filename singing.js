@@ -443,18 +443,18 @@ const Singing = (() => {
     return { good: stop ? good.slice(0, 1) : good.slice(0, 3), next, answers: A.map(x => [x.q, x.a[0], x.a[1]]) };
   }
   const MEASURE = { line, ends, long, siren, starts, heys, shine: line };
-  return { OPEN, VIDEOS, L: L25, entry: () => '', id: (n, s) => 'sl' + String.fromCharCode(96 + n) + (s || 'a'), measure: (d, pts, lv) => MEASURE[d.k](pts, d, lv || 1), ring, RUN, runEx, runMark, compare, appraise };
+  return { OPEN, VIDEOS, L: L25, entry: () => '', id: (n, s) => 'sl' + 'z'.repeat((n - 1) / 25 | 0) + String.fromCharCode(97 + (n - 1) % 25) + (s || 'a'), num: id => { const m = /^sl(z*)([a-y])([ab])$/.exec(id); return m ? [m[1].length * 25 + m[2].charCodeAt(0) - 96, m[3]] : null; },   /* the mark's name: letters only. 1 to 25 keep the names they had (slaa to slya), 26 is slzaa. The saved progress takes names of up to 12 letters, so there is room for 225 */ measure: (d, pts, lv) => MEASURE[d.k](pts, d, lv || 1), ring, RUN, runEx, runMark, compare, appraise };
 })();
 if (typeof module !== 'undefined') module.exports = Singing;
 
 /* ---- the screens ---- */
 /* this file loads before app.js, so the screens wait until the whole app is there */
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
-  const T = Singing, N = 25, base = 600, kept = () => disk.get('.sing') || {}, keep = o => disk.set('.sing', o), of = n => kept()[n] || {}, preview = () => !!disk.get('.singpre'), visible = () => T.OPEN || preview();
+  const T = Singing, N = T.L.length - 1, base = 600, kept = () => disk.get('.sing') || {}, keep = o => disk.set('.sing', o), of = n => kept()[n] || {}, preview = () => !!disk.get('.singpre'), visible = () => T.OPEN || preview();
   const good = n => Number.isInteger(n) && n > 0 && n <= N && !shutLv(lvOf(n)), tested = n => S.lessons[base + n], pair = d => !!d.rec.two, marked = n => { const d = T.L[n]; return S.best[T.id(n, pair(d) ? 'b' : 'a')]; }, whole = n => tested(n) && marked(n) !== undefined, nextUp = q => ORD[q].find(n => !whole(n));
   /* the lessons join the app's own list, so the mentor and the questions that come back can find them */
   const enable = () => { if (visible()) T.L.forEach((d, n) => { if (n) MORE[base + n] = d; }); }; enable();
-  window.singName = id => { const m = /^sl([a-y])([ab])$/.exec(id); if (!m) return ''; const n = m[1].charCodeAt(0) - 96, d = T.L[n]; return `Singing, ${LEVELS[lvOf(n)].name} ${place(n)}${pair(d) ? ', ' + d.rec.two[m[2] === 'a' ? 0 : 1].toLowerCase() : ''}`; };
+  window.singName = id => { const m = T.num(id); if (!m || !T.L[m[0]]) return ''; const n = m[0], d = T.L[n]; return `Singing, ${LEVELS[lvOf(n)].name} ${place(n)}${pair(d) ? ', ' + d.rec.two[m[1] === 'a' ? 0 : 1].toLowerCase() : ''}`; };
   const CREDIT = '<p class="sm mute" style="margin-top:10px">Sung examples: VocalSet (Wilkins, Seetharaman, Wahl, Pardo), CC BY 4.0</p>', chev = ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4);
 
   /* sung examples. A singer with a low voice hears the man, where there is one */
@@ -477,11 +477,11 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     return k ? `<button class="link" data-go="singles/${k}" style="margin-top:10px">Next: ${esc(T.L[k].t)}</button>` : q === 3 ? b('learn/ear', 'Next: Ear and harmony', 'harm') : appraised(q) ? b('singles/' + ORD[q + 1][0], `Next: ${LEVELS[q + 1].name} level`, 'nlv') : b(apOpen(q) ? 'appraise/' + q : 'learn', `Next: the ${LEVELS[q].name} appraisal`, 'apr'); };
   const before = n => (FIRST[n] || []).filter(k => !tested(k));
   const X = {};
-  /* ---- the 25 lessons ---- */
+  /* ---- the lessons ---- */
   X.singing = a => {
     if (!visible()) return go('learn'); const q = +a >= 1 && +a <= 3 ? +a : Math.min(3, level()), G = ORD[q], shut = shutLv(q), at = shut ? 0 : nextUp(q), done = G.filter(whole).length;
     show(`${back(learnAt ? 'learn/' + learnAt : 'learn')}${T.OPEN ? '' : `<div class="box pink sm" style="margin-bottom:14px"><b>Only this phone can see this section.</b> Singers can't see it yet. <button id="hide" style="text-decoration:underline;min-height:30px">Hide it here too</button></div>`}<div class="row between"><div class="grow"><h1>Singing lessons</h1><p class="say">${shut ? `Opens after ${LEVELS[q - 1].name}.` : done === G.length ? 'All done here.' : done ? `${done} down, ${G.length - done} to go.` : 'Watch, practise, send.'}</p></div><img src="art/mic.webp" alt="" style="width:84px"></div>
-    <p class="mute" style="font-size:15px;margin:12px 0 14px">25 lessons for your voice. Each one has notes, an exercise, a short test and an appraisal of your own recording. Take them in order, or open the one you need today.</p>
+    <p class="mute" style="font-size:15px;margin:12px 0 14px">${N} lessons for your voice. Each one has notes, an exercise, a short test and an appraisal of your own recording. Take them in order, or open the one you need today.</p>
     <div class="lv" role="group" aria-label="Level">${[1, 2, 3].map(k => `<button data-go="singing/${k}"${k === q ? ' aria-current="true"' : ''}>${LEVELS[k].name}</button>`).join('')}</div><div style="height:16px"></div>
     <ol class="path">${G.map((n, i) => { const d = T.L[n], t = tested(n), m = marked(n), line = i < G.length - 1 ? '<i></i>' : '', st = [t ? `Test ${t.score}/3` : '', m !== undefined ? `Appraisal ${m}` : pair(d) && S.best[T.id(n, 'a')] !== undefined ? '1 of 2 recordings' : ''].filter(Boolean).join('. ');
       if (shut) return `<li class="mute"><div class="dot">${LOCK}${line}</div><div class="txt"><h3>${esc(d.t)}</h3><p class="sm">Opens after the ${LEVELS[q - 1].name} appraisal</p></div></li>`;
@@ -633,7 +633,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
   const lesson0 = Screens.lesson;
   Screens.lesson = function (a) { return +a > base && +a <= base + N ? visible() ? go('singles/' + (+a - base)) : go('learn') : lesson0.call(this, a); };
   /* the card at the top of Learn. The app calls this and puts it in place. It is empty while the section is hidden from this phone */
-  T.entry = () => { if (!visible()) return ''; const n = T.L.filter((d, i) => i && whole(i)).length; return row('singing', T.OPEN ? '' : 'Only on this phone', 'Singing lessons', n ? `${n} of 25 done` : '25 lessons for your voice, with an appraisal', 'sun'); };
+  T.entry = () => { if (!visible()) return ''; const n = T.L.filter((d, i) => i && whole(i)).length; return row('singing', T.OPEN ? '' : 'Only on this phone', 'Singing lessons', n ? `${n} of ${N} done` : `${N} lessons for your voice, with an appraisal`, 'sun'); };
   /* the phone was locked or a call came in while something was running */
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return; quiet(); const n = { singrec: 'singap', singrun: 'singap', singhiss: 'singles', singclick: 'singles' }[screen]; if (n && leave) go(n + '/' + (X.at || 1)); });
   for (const k of ['singrec', 'singhiss', 'singclick', 'singap', 'singles']) { const f = Screens[k]; Screens[k] = a => { X.at = parseInt(a) || (k === 'singhiss' ? 5 : 23); return f(a); }; }
