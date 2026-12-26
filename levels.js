@@ -8,18 +8,22 @@
    204 = 18, 205 = 29 and 30. Singing strand: 51 = S7 to S10, 52 = S22 and S24, 206 = S20, 207 = S53 and S54, 208 = S51. */
 'use strict';
 const LEVELS = [null,
-  { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 53, 3, 4, 54, 5, 6, 7, 55, 8, 9, 10, 11, 12, 13, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
-  { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 109, 204, 103, 107, 113, 104, 110, 106, 114, 108, 111, 102, 105, 112], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
-  { name: 'Advanced', limit: 'less than a third of a semitone', path: [201, 202, 203, 209, 205, 211, 206, 210, 207, 212, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
+  { name: 'Beginner', limit: 'half a semitone', path: [0, 51, 1, 52, 2, 53, 3, 4, 54, 5, 6, 7, 55, 8, 9, 111, 10, 11, 112, 12, 13, 207, 14, 15], about: 'Steps, 3rds, 4ths and 5ths. You see your voice on the line as you sing.' },
+  { name: 'Intermediate', limit: 'about a third of a semitone', path: [101, 109, 204, 102, 103, 209, 107, 113, 104, 110, 106, 114, 108, 105, 201], about: 'Octaves, 6ths and scales. You hear the tune once and see your line after you sing.' },
+  { name: 'Advanced', limit: 'less than a third of a semitone', path: [202, 203, 205, 211, 206, 210, 212, 208], about: '7ths, semitones, off-beat rhythm and runs. You get doh and read the rest.' }];
 /* The Learn page (Joshua, 25 December 2026): 5 sections, with no limit on how many lessons a section holds. A lesson sits in 1 section only.
    les = the order inside the section. A lesson opens the day after the one before it in the same section and level, so nobody waits for a theory lesson to go on with singing.
    Music theory follows the order of the videos: place 17 is video L17 and so on to 23, so what a video says comes next is what comes next. Keep it that way when a video is added.
    The 25 singing videos (singing.js) stay together in their own order for the same reason. A section with no lessons shows as coming soon.
-   path in LEVELS above mixes the sections; it only decides which lesson Today suggests. A lesson must be in both */
+   path in LEVELS above says which level a lesson is in. Today carries on in the section the singer took last, so "next time" in a video is true there too. A lesson must be in both.
+   How a level is chosen (26 December 2026): Beginner is about Initial to Grade 3 of the graded exams, Intermediate about Grades 3 to 5, Advanced Grades 6 to 8. Read against the Trinity Rock & Pop Vocals
+   technique lists and the ABRSM and Trinity theory syllabuses. Moved that day: 111 and 112 to Beginner (phrasing and basic dynamics start at Trinity Initial), 207 to Beginner (a microphone is required from Trinity Grade 1),
+   209 to Intermediate straight after 109 (moving between registers is Trinity Grade 3), 201 to Intermediate (its jumps are 3rds, and the Advanced exercises already expect it), 102 to Ear and harmony before 107, which needs it.
+   The videos are never reordered: a level is only a line drawn across them. What each video promises is in source/next.json, and source/test_next.py stops a release where a promise is false */
 const SECTIONS = [
-  { id: 'singing', name: 'Singing', short: 'Singing', about: 'Breath, tone, high notes, runs and care for your voice', les: [51, 53, 54, 55, 109, 110, 111, 112, 209, 205, 211, 206, 207, 212, 208] },
-  { id: 'theory', name: 'Music theory', short: 'Theory', about: 'Notes, rhythm, scales, keys and chords', les: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 101, 204, 103, 113, 104, 106, 114, 102, 105, 201, 202, 203] },
-  { id: 'ear', name: 'Ear and harmony', short: 'Harmony', about: 'Match a note, hold your part and stay in key', les: [52, 107, 108, 210] },
+  { id: 'singing', name: 'Singing', short: 'Singing', about: 'Breath, tone, high notes, runs and care for your voice', les: [51, 53, 54, 55, 111, 112, 207, 109, 209, 110, 205, 211, 206, 212, 208] },
+  { id: 'theory', name: 'Music theory', short: 'Theory', about: 'Notes, rhythm, scales, keys and chords', les: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 101, 204, 103, 113, 104, 106, 114, 105, 201, 202, 203] },
+  { id: 'ear', name: 'Ear and harmony', short: 'Harmony', about: 'Match a note, hold your part and stay in key', les: [52, 102, 107, 108, 210] },
   { id: 'psychology', name: 'Music psychology', about: 'Nerves, confidence and practice that sticks', les: [] },
   { id: 'spirituality', name: 'Music spirituality', about: 'Worship, purpose and the life behind your songs', les: [] }];
 const MORE = {
@@ -93,7 +97,7 @@ const MORE = {
       { q: 'What interval is ray up to fah?', a: ['A 3rd', 'A 2nd', 'A 4th'], why: 'Ray, me, fah. That is 3 names, counting both ends.' },
       { q: 'Listen. Which jump is bigger?', play: [60, 64, 60, 67], a: ['The second one', 'The first one', 'They are the same'], why: 'The first was doh to me, a 3rd. The second was doh to soh, a 5th.' }] },
   102: { title: 'Major and minor 3rds', mins: 3, body: [
-    ['There are 2 kinds of 3rd, and the difference is 1 semitone. A major 3rd is 4 semitones. Doh to me is one.', [60, 64], 'Hear a major 3rd'],
+    ['A 3rd covers 3 note names, like doh, ray, me. There are 2 kinds, and the difference is 1 semitone. A major 3rd is 4 semitones. Doh to me is one.', [60, 64], 'Hear a major 3rd'],
     ['A minor 3rd is 3 semitones. Lah up to doh is one, and so is ray to fah.', [57, 60], 'Hear a minor 3rd'],
     ['Here they are from the same note. Most people hear the major as brighter and the minor as darker.', [60, 64, 60, 63], 'Hear both']],
     points: ['A major 3rd is 4 semitones.', 'A minor 3rd is 3 semitones.', 'Doh to me is major. Ray to fah and lah to doh are minor.'],

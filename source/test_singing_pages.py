@@ -21,12 +21,16 @@ try:
       if full: pg.set_viewport_size({'width':390,'height':844})
     wide=lambda:pg.evaluate("view.scrollWidth>view.clientWidth")
     # hidden
-    go('learn'); ok('hidden from singers',pg.evaluate("Singing.entry()")=='' and 'Singing lessons' not in txt()); go('singles/1'); ok('hidden even by address',pg.evaluate("!view.innerText.includes('Singing lesson 1')")); ok('hidden from the mentor',pg.evaluate("MORE[601]===undefined"))
+    go('learn'); ok('hidden from singers',pg.evaluate("Singing.entry()")=='' and 'Singing lessons' not in txt()); go('singles/1'); ok('hidden even by address',pg.evaluate("!view.innerText.includes('Beginner lesson 1')")); ok('hidden from the mentor',pg.evaluate("MORE[601]===undefined"))
     go('settings'); v=pg.locator('p:has-text("MusicMentor by JEMI. Version")'); v.scroll_into_view_if_needed()
     for _ in range(5): v.tap()
     pg.wait_for_timeout(900); ok('5 taps on the version line let Joshua in','25 lessons for your voice' in txt()); shot('list')
     ok('the entry card',"singing" in pg.evaluate("Singing.entry()")); ok('his place in the theory lessons is untouched',pg.evaluate("cur()")==pg.evaluate("LEVELS[1].path[0]"))
     go('learn/singing'); ok('the card is at the top of the Singing section, above the levels',pg.evaluate("!!(document.querySelector('#singing [data-go=singing]').compareDocumentPosition(document.querySelector('.lv'))&4)")); shot('learn')
+    # the 3 levels
+    go('singing/2'); ok('Intermediate holds its 5 lessons',pg.locator('.path li').count()==5 and 'Be heard without shouting' in txt(),txt()); shot('list2'); go('singing/3'); ok('Advanced holds its 4',pg.locator('.path li').count()==4); go('singles/24'); ok('the last Beginner lesson leads to the appraisal','Next: the Beginner appraisal' in txt() and 'Beginner lesson 16' in txt()); go('singles/10'); ok('numbered as on the video','Intermediate lesson 1' in txt())
+    pg.evaluate("Singing.OPEN=true"); go('singing/2'); ok('locked until the appraisal once the videos open','Opens after the Beginner appraisal' in txt() and pg.locator('.path button').count()==0,txt()); go('singles/10'); ok('and not by address','Intermediate lesson 1' not in txt()); go('singles/9'); ok('Beginner stays open','Beginner lesson 9' in txt())
+    pg.evaluate("S.lessons[901]={passed:Date.now(),score:2}"); go('singing'); ok('the list opens at the singer\'s level','Be heard without shouting' in txt()); go('singles/10'); ok('open after the appraisal','Intermediate lesson 1' in txt()); go('singles/24'); ok('then the last Beginner lesson leads to Intermediate','Next: Intermediate level' in txt()); pg.evaluate("delete S.lessons[901];Singing.OPEN=false")
     # every page of every lesson
     for n in range(1,26):
       for q in ['singles','singtest','singap']+(['singdo'] if pg.evaluate(f"!!Singing.L[{n}].ex.plan") else []):
@@ -48,7 +52,7 @@ try:
       for i,j in enumerate(a): pg.click(f'[data-q="{i}"][data-a="{j}"]')
       pg.click('#ok'); pg.wait_for_timeout(400)
     go('singap/1'); shot('L01_record'); rec('singrec/1/a',VERSE); ok('questions after singing','Only you can answer' in txt()); shot('L01_questions'); say([1,0,0]); ok('1 thing to work on','Lessons 4, 5 and 6' in txt() or 'At 0:' in txt(),txt()); shot('L01_result'); shot('L01_result_whole',True); ok('nothing undefined','undefined' not in txt() and 'NaN' not in txt())
-    ok('mark kept with progress',pg.evaluate("State.clean(S).best.slaa!==undefined")); go('progress'); ok('named in the takes','Singing 1' in txt()); go('singing'); ok('ticked off','1 down, 24 to go' in txt())
+    ok('mark kept with progress',pg.evaluate("State.clean(S).best.slaa!==undefined")); go('progress'); ok('named in the takes','Singing, Beginner 1' in txt()); go('singing'); ok('ticked off','1 down, 15 to go' in txt())
     # too little singing
     rec('singrec/2/a',[[0,1]]); ok('silence is not marked','could not hear enough' in txt())
     # day 1 and day 7
@@ -69,10 +73,10 @@ try:
     go('singclick/23'); pg.click('#up'); pg.click('#go2'); pg.wait_for_timeout(5000); shot('L23_clicks'); ok('the notes light up',pg.evaluate("[...document.querySelectorAll('.rn')].some(e=>e.style.background)")); pg.click('#go2'); go('singap/23'); shot('L23_record'); ok('speed remembered',pg.inner_text('#bp')=='65')
     doh=pg.evaluate("Voice.doh(S.range,9,0)"); st=60/65; pg.evaluate("t=>{TUNE=t}",[[doh+9,st],[doh+7,st],[doh+4,st],[doh+2,st],[doh,st*3]]); go('singrec/23/a'); pg.click('#sg'); pg.wait_for_selector('[data-q]',timeout=20000); say([0,0,0]); ok('every note of the run is marked',pg.locator('.nb').count()==5 and '5 of 5' in txt(),txt()); shot('L23_result',True)
     # tools elsewhere, and the way back
-    go('singles/11'); pg.click('[data-tool="piano"]'); ok('a way back from the piano','Back to singing lesson 11' in txt()); pg.click('text=Back to singing lesson 11'); ok('and it works','Singing lesson 11' in txt())
+    go('singles/11'); pg.click('[data-tool="piano"]'); ok('a way back from the piano','Back to Beginner lesson 10' in txt()); pg.click('text=Back to Beginner lesson 10'); ok('and it works','Beginner lesson 10' in txt())
     # the mentor
     pg.evaluate("acct={m:'t@x.com',key:'k',at:0};SENT=null;api=async(a,o)=>{SENT=o;return{ok:true,text:'Hello.'}};shop=()=>({ai:1,items:[]})") if False else None
-    go('ask/601'); ok('mentor opens on the lesson','Where your voice actually comes from' in txt()); pg.fill('#qq','why is my chin important'); pg.click('#sd'); pg.wait_for_timeout(500); shot('mentor'); pg.click('.back'); ok('and goes back to it',pg.evaluate("view.innerText.includes('Singing lesson 1')"))
+    go('ask/601'); ok('mentor opens on the lesson','Where your voice actually comes from' in txt()); pg.fill('#qq','why is my chin important'); pg.click('#sd'); pg.wait_for_timeout(500); shot('mentor'); pg.click('.back'); ok('and goes back to it',pg.evaluate("view.innerText.includes('Beginner lesson 1')"))
     # carried to a new phone
     code=pg.evaluate("makeCode()"); ok('marks travel in the progress code',pg.evaluate("c=>{const o=readCode(c);return !!o.lessons[601]&&o.best.slaa!==undefined&&o.best.slob!==undefined}",code))
     go('singing'); pg.click('#hide'); ok('hide it again',pg.evaluate("Singing.entry()")=='' and pg.evaluate("MORE[601]===undefined")); go('progress'); ok('progress still fine after hiding','undefined' not in txt())

@@ -28,6 +28,16 @@ try:
             r=g.evaluate("([l,o])=>{S.lessons=l;S.time='00:01';return [level(),o.filter(k=>!isOpen(k)),cur()===undefined||isOpen(cur())]}",[{**base,**P(o[:i],2)},o[:i+1]])
             if r[0]!=lv or r[1] or not r[2]: lost.append((lv,i,r))
     ok('nothing that was open has closed, at every point of every level',not lost,lost[:6])
+    # the levels of 26 December: whatever version 4.1 had open is still open, in every section, however far the singer was
+    V41={'singing':{1:[51,53,54,55],2:[109,110,111,112],3:[209,205,211,206,207,212,208]},'theory':{1:list(range(16)),2:[101,204,103,113,104,106,114,102,105],3:[201,202,203]},'ear':{1:[52],2:[107,108],3:[210]}}; gone=[]
+    for lv in (1,2,3):
+        old=[k for z in V41.values() for q in range(1,lv) for k in z[q]]
+        for z,m in V41.items():
+            for i in range(len(m[lv])+1):
+                want=m[lv][:i+1]+[y[lv][0] for y in V41.values()]
+                r=g.evaluate("([l,w])=>{S.lessons=l;S.time='00:01';return [level(),w.filter(k=>!isOpen(k)),cur()===undefined||lvl(cur())===level()]}",[{**P(old),**P(m[lv][:i],2),**{str(900+q):dict(passed=int(ms-5*D),score=2) for q in range(1,lv)}},want])
+                if r[0]!=lv or r[1] or not r[2]: gone.append((lv,z,i,r))
+    ok('nothing open in 4.1 has closed',not gone,gone[:8])
     s=phone({**P([0,1,2,51])},w=320,h=568); go(s,'learn'); sh(s,'small_learn'); go(s,'learn/singing'); sh(s,'small_singing')
     k=phone(P([0,51])); k.evaluate("disk.set('.singpre',1)"); k.reload(); k.wait_for_timeout(500); go(k,'learn'); ok('on Joshua\'s phone the count includes the videos','of 40 done' in txt(k),txt(k)); go(k,'learn/singing'); ok('and the videos are at the top of Singing',k.locator('#singing').count()==1); sh(k,'joshua_singing')
 finally: srv.kill()

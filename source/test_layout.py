@@ -24,7 +24,7 @@ try:
     g.evaluate("S.takes.push({t:Date.now(),d:day(),x:'hold',s:70});save();go('today')"); ok('all done, 1 extra','today done' in txt(g) and g.locator('[data-go=checkup]').count()==1 and g.locator('#view .btn').count()==0,txt(g)); sh(g,'done')
     # a lesson that opens tomorrow does not hold up the day
     w=phone(dict(time='23:59',lessons={**LS,**{k:dict(passed=ms-1000,score=3) for k in ['1']}})); ok('waiting lesson counts as done today' ,'1 of 3 done' in txt(w) and "Today's lesson" in txt(w),txt(w))
-    ok('says what is next','Next: How to match a note' in txt(w),txt(w)); go(w,'learn/theory'); ok('says when the next one opens','opens tomorrow' in txt(w).lower(),txt(w))
+    ok('says what is next, in the same section','Next: What the black keys are really for' in txt(w),txt(w)); go(w,'learn/theory'); ok('says when the next one opens','opens tomorrow' in txt(w).lower(),txt(w))
     go(w,'learn'); ok('no empty gap while the singing lessons are hidden',w.locator('#singing').count()==0); w.evaluate("Singing.entry=()=>row('learn','','Singing lessons','How to use your voice','mint')"); go(w,'learn/singing'); ok('room for Singing lessons',w.locator('#singing button').count()==1); sh(w,'singing_slot')
     # everything can still be reached
     seen=set()

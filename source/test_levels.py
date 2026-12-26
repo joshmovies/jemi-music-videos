@@ -23,7 +23,7 @@ try:
     old=int(time.time()*1000)-5*864*10**5
     # a singer from version 1.7 who had passed lessons 1 to 5 and sung the scale
     a=phone(dict(lessons={str(i):dict(passed=old,score=3) for i in range(5)},best=dict(scale=71)))
-    ok('old progress kept, new lesson offered',a.evaluate("[level(),cur(),count(1),isOpen(4),isOpen(5)].join()")=='1,51,5,true,true',a.evaluate("[level(),cur(),count(1),isOpen(4),isOpen(5)].join()"))
+    ok('old progress kept, new lesson offered',a.evaluate("[level(),cur(),count(1),isOpen(4),isOpen(5)].join()")=='1,5,5,true,true',a.evaluate("[level(),cur(),count(1),isOpen(4),isOpen(5)].join()"))
     go(a,'exercises'); t=txt(a); ok('scale stays open because it was sung','Doh to doh' in t and 'Jump the octave' not in t and 'Opens after the Beginner appraisal' in t,t); sh(a,'practise')
     a.evaluate("go('sing/octave')"); ok('locked exercise refused',a.evaluate('screen')=='practise'); a.evaluate("go('lesson/101')"); ok('locked lesson refused',a.evaluate('screen')=='learn'); a.evaluate("go('appraise/2')"); ok('locked appraisal refused',a.evaluate('screen')=='learn')
     go(a,'learn/theory'); sh(a,'learn1'); go(a,'learn/theory/2'); sh(a,'learn2_locked'); go(a,'lesson/51'); sh(a,'read'); go(a,'lesson/6'); ok('lesson 7 still waits for lesson 6',a.evaluate('screen')=='learn')

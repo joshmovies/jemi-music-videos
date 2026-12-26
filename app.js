@@ -33,13 +33,18 @@ function earn(p) { const g = S.pts[DEV] = S.pts[DEV] || {}; g[day()] = (g[day()]
 const passed = i => S.lessons[i] && S.lessons[i].passed;
 const L = k => k < 50 ? LESSONS[k] : MORE[k], level = () => Coach.level(S), lvl = k => Math.max(1, LEVELS.findIndex(v => v && v.path.includes(k))), sec = k => SECTIONS.find(s => s.les.includes(k)) || SECTIONS[1], no = k => sec(k).les.indexOf(k) + 1,   /* the place in the section, across levels. In Music theory it is the number of the video */
   called = k => `${sec(k).short} lesson ${no(k)}`, prev = k => { const q = sec(k).les[no(k) - 2]; return q !== undefined && lvl(q) === lvl(k) ? q : undefined; };   /* undefined for the first lesson of a section at each level */
-const appraised = n => S.lessons[900 + n], cur = () => { const l = LEVELS[level()].path.filter(k => !passed(k)), k = l.find(isOpen); return k === undefined ? l[0] : k; };   /* undefined when the level's lessons are finished */
+const appraised = n => S.lessons[900 + n], still = z => z.les.find(k => lvl(k) === level() && !passed(k)),
+  lastIn = () => { const k = LEVELS[level()].path.filter(passed).sort((a, b) => passed(b) - passed(a))[0]; return k === undefined ? null : sec(k); },   /* the section of the last lesson passed at this level */
+  cur = () => { const z = lastIn(), n = z ? still(z) : undefined; if (n !== undefined) return n; const l = LEVELS[level()].path.filter(k => !passed(k)), k = l.find(isOpen); return k === undefined ? l[0] : k; },   /* carries on in the same section, so what a video says comes next is what comes next. Undefined when the level's lessons are finished */
+  other = () => { const c = cur(); return c === undefined ? undefined : LEVELS[level()].path.find(k => sec(k) !== sec(c) && still(sec(k)) === k && isOpen(k)); };   /* the next open lesson of another section, for a singer who wants a change */
 const count = n => LEVELS[n].path.filter(passed).length;
 /* lessons 53 to 55 joined the path on 24 December 2026. A lesson that was already open to somebody then stays open */
 const ADDED = [53, 54, 55, 109, 110, 111, 113, 114, 209, 210, 211, 212], JOINED = Date.UTC(2026, 11, 25);
 /* the sections of 25 December 2026 changed what comes before these 4. Anybody who had passed the old one keeps the lesson open */
-const WAS = { 102: 101, 103: 102, 105: 104, 106: 105 }, SECTIONED = Date.UTC(2026, 11, 26);
-function opens(i) { if (lvl(i) < level() || prev(i) === undefined) return null; const q = prev(i), old = ADDED.includes(q) && !passed(q) && passed(prev(q)), was = passed(WAS[i]), p = passed(q) || (old && old < JOINED ? old : 0) || (was && was < SECTIONED ? was : 0); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
+const WAS = { 103: 102, 105: 104, 106: 105 }, SECTIONED = Date.UTC(2026, 11, 26);
+/* the levels of 26 December 2026: the same promise. 107 was the first harmony lesson of its level, so it stays open to anybody who was already there */
+const WAS2 = { 105: 102, 110: 109, 212: 207 }, LEVELLED = Date.UTC(2026, 11, 28);
+function opens(i) { if (lvl(i) < level() || prev(i) === undefined || (i === 107 && appraised(1) && appraised(1).passed < LEVELLED)) return null; const q = prev(i), old = ADDED.includes(q) && !passed(q) && passed(prev(q)), was = passed(WAS[i]), was2 = passed(WAS2[i]), p = passed(q) || (old && old < JOINED ? old : 0) || (was && was < SECTIONED ? was : 0) || (was2 && was2 < LEVELLED ? was2 : 0); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
 /* the first 2 lessons for the fault a singer is working on open at once, wherever they sit on the path */
 const planLes = () => { const id = S.plan && !S.plan.e ? S.plan.id : ckDone() ? Check.read(ckDone()).list[0].id : ''; return id ? Check.ISSUE[id].les.filter(k => lvl(k) <= level()).slice(0, 2) : []; };
 const isOpen = i => { if (lvl(i) > level()) return false; if (passed(i) || planLes().includes(i)) return true; const o = opens(i); return o === null || (o && now() >= o); };
@@ -101,7 +106,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '4.1';
+const VERSION = '4.2';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -482,7 +487,7 @@ function todaySteps() {
   const got = gotToday();
   if (i === undefined) { if (!appraised(lv)) { const w = apWait(lv); l.push(w ? { h: LEVELS[lv].name + ' appraisal', s: 'Try again ' + w, wait: 1, to: 'appraise/' + lv } : { h: LEVELS[lv].name + ' appraisal', s: '3 exercises and 10 questions. No help.', to: 'appraise/' + lv, b: 'Take the appraisal' }); } }
   else if (got) l.push({ h: "Today's lesson", s: `Next: ${esc(L(i).title)}. Want more today? Pick a section`, ok: 1, to: 'learn' });   /* 1 lesson a day is suggested, even when another section has one open */
-  else if (isOpen(i)) l.push({ h: `${called(i)}: ${esc(L(i).title)}`, s: `${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test`, to: 'lesson/' + i, b: 'Start lesson', img: 'book' });
+  else if (isOpen(i)) l.push({ h: `${called(i)}: ${esc(L(i).title)}`, s: `${LEVELS[lv].name} level. ${L(i).mins} min, then a 3-question test`, to: 'lesson/' + i, b: 'Start lesson', img: 'book', or: other() });
   else l.push({ h: 'Your next lesson', s: `${called(i)}: ${esc(L(i).title)}. ${when(i)}`, wait: 1, to: 'learn' });
   const w = planNow(); if (w && !S.plan.e) l.push(w.test ? { h: 'Take your re-test', s: 'Did the 14 days work? Find out now.', to: 'retest', b: 'Start' } : { h: `Your plan, day ${w.n} of 14`, s: w.doneToday ? 'Done for today' : esc(w.stage.h), ok: w.doneToday, to: 'plan', b: 'Open it' });
   else { const nx = nextEx(), c = Coach.note(S); l.push(S.range ? { h: 'Sing', s: `${nx.title}. 1 minute.${c.id && c.id !== 'none' && !c.need ? ' Your coach noticed: ' + esc(c.h) : ''}`, ok: S.takes.some(k => k.d === t), to: 'sing/' + nx.id, b: 'Sing it', img: 'mic' } : { h: 'Find your range', s: 'So every exercise fits your voice. 1 minute.', to: 'range', b: 'Do it now' }); }
@@ -490,7 +495,7 @@ function todaySteps() {
 }
 function todayCard() {
   const l = todaySteps(), n = l.filter(x => !x.wait), at = l.findIndex(x => !x.ok && !x.wait), d = n.filter(x => x.ok).length, small = x => `<button class="row" data-go="${x.to}" style="width:100%;min-height:52px${x.ok ? '' : ';color:var(--mute)'}"><span style="width:28px;flex-shrink:0">${(x.ok ? DONE : x.wait ? LOCK : LATER).replace('<svg', '<svg width="28" height="28"')}</span><span class="grow">${x.h}${x.wait || x.ok && ['plan', 'learn'].includes(x.to) ? `<br><span class="sm mute">${x.s}</span>` : ''}</span></button>`;
-  return `<div class="box card"><p class="hand" style="font-size:22px;color:var(--rust)">${at < 0 ? 'That is today done. Well done!' : `Today, ${d} of ${n.length} done`}</p>${l.map((x, i) => i === at ? `<div class="box sun" style="margin:8px 0;padding:14px 16px"><div class="row" style="align-items:flex-start"><span class="grow"><h2 style="font-size:23px">${x.h}</h2><p class="sm" style="margin:5px 0 12px">${x.s}</p></span>${x.img ? `<img src="art/${x.img}.webp" alt="" style="width:${x.img === 'mic' ? 58 : 78}px;flex-shrink:0">` : ''}</div><button class="btn" data-go="${x.to}">${x.b} ${ARROW}</button></div>` : small(x)).join('')}</div>${at < 0 ? `<p class="mute" style="font-size:15px">Come back tomorrow, or do a little extra:</p>${ckDone() ? chalCard() : checkCard()}` : ''}`;
+  return `<div class="box card"><p class="hand" style="font-size:22px;color:var(--rust)">${at < 0 ? 'That is today done. Well done!' : `Today, ${d} of ${n.length} done`}</p>${l.map((x, i) => i === at ? `<div class="box sun" style="margin:8px 0;padding:14px 16px"><div class="row" style="align-items:flex-start"><span class="grow"><h2 style="font-size:23px">${x.h}</h2><p class="sm" style="margin:5px 0 12px">${x.s}</p></span>${x.img ? `<img src="art/${x.img}.webp" alt="" style="width:${x.img === 'mic' ? 58 : 78}px;flex-shrink:0">` : ''}</div><button class="btn" data-go="${x.to}">${x.b} ${ARROW}</button>${x.or === undefined ? '' : `<button class="link" id="or" data-go="lesson/${x.or}" style="white-space:normal;color:var(--ink);text-decoration:underline">Or ${sec(x.or).name}: ${esc(L(x.or).title)}</button>`}</div>` : small(x)).join('')}</div>${at < 0 ? `<p class="mute" style="font-size:15px">Come back tomorrow, or do a little extra:</p>${ckDone() ? chalCard() : checkCard()}` : ''}`;
 }
 /* play buttons: the sound is loaded before the tap, because an iPhone only plays sound straight after one */
 const PLAY = '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2.5l12 7.5-12 7.500z"/></svg>'.replace('7.500', '7.5'), PAUSE = '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>';
@@ -522,8 +527,9 @@ function read(i, l) {
 /* what comes after lesson i is passed */
 function after(i) {
   if (lvl(i) < level()) return ''; const c = cur(), z = sec(i), k = z.les.find(q => lvl(q) === lvl(i) && !passed(q));
-  if (c === undefined) return `That was the last ${LEVELS[lvl(i)].name} lesson. The appraisal is open.`;
-  if (k === undefined) return `That was the last ${LEVELS[lvl(i)].name} lesson in ${z.name}. The other sections still have some for you.`;
+  const u = z.les.find(q => lvl(q) > lvl(i)), v = LEVELS[lvl(i)].name, up = u === undefined ? '' : `${called(u)}, ${esc(L(u).title)}, opens after the ${v} appraisal. `;   /* the next one waits for the next level */
+  if (c === undefined) return `That was the last ${v} lesson. ${up}The appraisal is open.`;
+  if (k === undefined) return `That was the last ${v} lesson in ${z.name}. ${up}The other sections still have some for you.`;
   return isOpen(k) ? `${called(k)} is open now: ${esc(L(k).title)}.` : `${called(k)}, ${esc(L(k).title)}, opens tomorrow at ${clock(S.time)}.`;
 }
 /* Beginner can be taken on day 1 by somebody who already sings well */
