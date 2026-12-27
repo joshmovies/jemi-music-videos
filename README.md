@@ -2,6 +2,8 @@
 
 A daily singing and music theory app by JEMI.
 
+**Where things stand (27 December 2026):** version 4.2 is live on `gh-pages`. Build on `gh-pages` only: `main` holds the theory videos for posting, and `singing-lessons` is an old branch, already joined in. The 25 singing videos are in 3 levels and hidden (`OPEN` in singing.js) until Joshua opens them. New theory levels are proposed, not approved, so theory keeps its order. The videos and their rules are in ai-sales-video-kit, branch music-theory-wip, `agent/START_HERE.md`.
+
 - `index.html`, `app.css`, `app.js`: screens, lesson unlocking, points, streak
 - `voice.js`: pitch detection, exercises, scoring and feedback rules (the rubric is in `scoreExercise` and `advise`)
 - `state.js`: a singer's progress: checking it, joining 2 copies, totals. Also part of the backend
