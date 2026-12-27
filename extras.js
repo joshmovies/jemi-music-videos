@@ -8,7 +8,7 @@ const shop = () => SH || (SH = disk.get('.shop') || SHOP0), item = id => shop().
 const getShop = () => api('shop').then(j => { const { ok, ...o } = j; if (!Array.isArray(o.items)) return; const was = shop().gate; SH = o; disk.set('.shop', o); if (o.gate) return getAccess(); if (was) disk.set('.until', ''); }).catch(() => { });
 const getAccess = () => acct ? api('access', { key: acct.key }).then(j => disk.set('.until', j.until)).catch(() => { }) : Promise.resolve();
 /* Beginner is free. The rest needs access, but only when Joshua has switched paid access on in the Sheet */
-const shutOut = n => shop().gate && n > 1 && !((disk.get('.until') || '') >= day());
+const shutOut = n => !own() && shop().gate && n > 1 && !((disk.get('.until') || '') >= day());
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('load')); }; document.head.append(s); });
 const field = (id, label, type, val, more = '') => `<div><label for="${id}">${label}</label><input id="${id}" type="text" ${type} value="${esc(val || '')}" ${more}></div>`, MAILF = 'inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100"';
 const me = () => disk.get('.me') || {}, okMail = v => /^\S+@\S+\.\S{2,}$/.test(v);

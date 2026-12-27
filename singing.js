@@ -2,8 +2,7 @@
    Loaded before app.js; its screens start when the page is ready and use that file's helpers. It adds its own screens. The app only calls Singing.entry(), which gives back the card for the top of Learn, or nothing while the section is hidden.
 
    THE SWITCH: OPEN = false hides the section from singers. When Joshua says open it, change it to true and raise V in sw.js.
-   Joshua sees it while it is hidden by tapping the version line at the bottom of Settings 5 times (kept as .singpre on that phone),
-   or by opening the app with #singing at the end of the address.
+   Joshua sees it while it is hidden through the owner view (owner.js), or by opening the app with #singing at the end of the address.
    VIDEOS lists the lessons whose video/S01.mp4 and S01.webp are in. Without a video the lesson still works.
 
    A lesson is kept as number 600 + n in S.lessons, so it travels with the rest of the singer's progress and never touches the theory lessons.
@@ -450,10 +449,10 @@ if (typeof module !== 'undefined') module.exports = Singing;
 /* ---- the screens ---- */
 /* this file loads before app.js, so the screens wait until the whole app is there */
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
-  const T = Singing, N = T.L.length - 1, base = 600, kept = () => disk.get('.sing') || {}, keep = o => disk.set('.sing', o), of = n => kept()[n] || {}, preview = () => !!disk.get('.singpre'), visible = () => T.OPEN || preview();
+  const T = Singing, N = T.L.length - 1, base = 600, kept = () => disk.get('.sing') || {}, keep = o => disk.set('.sing', o), of = n => kept()[n] || {}, preview = () => !!disk.get('.singpre'), visible = () => T.OPEN || preview() || own();
   const good = n => Number.isInteger(n) && n > 0 && n <= N && !shutLv(lvOf(n)), tested = n => S.lessons[base + n], pair = d => !!d.rec.two, marked = n => { const d = T.L[n]; return S.best[T.id(n, pair(d) ? 'b' : 'a')]; }, whole = n => tested(n) && marked(n) !== undefined, nextUp = q => ORD[q].find(n => !whole(n));
   /* the lessons join the app's own list, so the mentor and the questions that come back can find them */
-  const enable = () => { if (visible()) T.L.forEach((d, n) => { if (n) MORE[base + n] = d; }); }; enable();
+  const enable = () => { if (visible()) T.L.forEach((d, n) => { if (n) MORE[base + n] = d; }); }; enable(); T.enable = enable;
   window.singName = id => { const m = T.num(id); if (!m || !T.L[m[0]]) return ''; const n = m[0], d = T.L[n]; return `Singing, ${LEVELS[lvOf(n)].name} ${place(n)}${pair(d) ? ', ' + d.rec.two[m[1] === 'a' ? 0 : 1].toLowerCase() : ''}`; };
   const CREDIT = '<p class="sm mute" style="margin-top:10px">Sung examples: VocalSet (Wilkins, Seetharaman, Wahl, Pardo), CC BY 4.0</p>', chev = ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4);
 
@@ -470,7 +469,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
      The order is what the videos say with "last time" and "next time" (source/next.json), so only add to the end of a level, or correct the videos on both sides. A level opens after the appraisal before it, as in the other sections.
      FIRST = the lessons to take before this one: advice, never a lock */
   const ORD = [null, [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 19, 20, 21, 24], [10, 14, 15, 16, 23], [17, 18, 22, 25]], FIRST = { 5: [4], 6: [5], 15: [14], 16: [15], 18: [17] };
-  const lvOf = n => ORD.findIndex(l => l && l.includes(n)), place = n => ORD[lvOf(n)].indexOf(n) + 1, label = n => `${LEVELS[lvOf(n)].name} lesson ${place(n)}`, after = n => ORD[lvOf(n)][place(n)], shutLv = q => T.OPEN && q > level();   /* on Joshua's phone, before the opening, every level is open */
+  const lvOf = n => ORD.findIndex(l => l && l.includes(n)), place = n => ORD[lvOf(n)].indexOf(n) + 1, label = n => `${LEVELS[lvOf(n)].name} lesson ${place(n)}`, after = n => ORD[lvOf(n)][place(n)], shutLv = q => T.OPEN && q > level() && !own();   /* on Joshua's phone, before the opening, every level is open */
   T.ORD = ORD; T.after = after; T.label = label;
   /* what the end of the video promises, as a button */
   const nextBtn = n => { const k = after(n), q = lvOf(n), b = (to, w, id) => `<button class="btn" id="${id}" data-go="${to}" style="margin-top:14px;white-space:normal">${w} ${ARROW}</button>`;
@@ -480,7 +479,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
   /* ---- the lessons ---- */
   X.singing = a => {
     if (!visible()) return go('learn'); const q = +a >= 1 && +a <= 3 ? +a : Math.min(3, level()), G = ORD[q], shut = shutLv(q), at = shut ? 0 : nextUp(q), done = G.filter(whole).length;
-    show(`${back(learnAt ? 'learn/' + learnAt : 'learn')}${T.OPEN ? '' : `<div class="box pink sm" style="margin-bottom:14px"><b>Only this phone can see this section.</b> Singers can't see it yet. <button id="hide" style="text-decoration:underline;min-height:30px">Hide it here too</button></div>`}<div class="row between"><div class="grow"><h1>Singing lessons</h1><p class="say">${shut ? `Opens after ${LEVELS[q - 1].name}.` : done === G.length ? 'All done here.' : done ? `${done} down, ${G.length - done} to go.` : 'Watch, practise, send.'}</p></div><img src="art/mic.webp" alt="" style="width:84px"></div>
+    show(`${back(learnAt ? 'learn/' + learnAt : 'learn')}${T.OPEN ? '' : `<div class="box pink sm" style="margin-bottom:14px"><b>Only this phone can see this section.</b> Singers can't see it yet. ${own() ? '' : '<button id="hide" style="text-decoration:underline;min-height:30px">Hide it here too</button>'}</div>`}<div class="row between"><div class="grow"><h1>Singing lessons</h1><p class="say">${shut ? `Opens after ${LEVELS[q - 1].name}.` : done === G.length ? 'All done here.' : done ? `${done} down, ${G.length - done} to go.` : 'Watch, practise, send.'}</p></div><img src="art/mic.webp" alt="" style="width:84px"></div>
     <p class="mute" style="font-size:15px;margin:12px 0 14px">${N} lessons for your voice. Each one has notes, an exercise, a short test and an appraisal of your own recording. Take them in order, or open the one you need today.</p>
     <div class="lv" role="group" aria-label="Level">${[1, 2, 3].map(k => `<button data-go="singing/${k}"${k === q ? ' aria-current="true"' : ''}>${LEVELS[k].name}</button>`).join('')}</div><div style="height:16px"></div>
     <ol class="path">${G.map((n, i) => { const d = T.L[n], t = tested(n), m = marked(n), line = i < G.length - 1 ? '<i></i>' : '', st = [t ? `Test ${t.score}/3` : '', m !== undefined ? `Appraisal ${m}` : pair(d) && S.best[T.id(n, 'a')] !== undefined ? '1 of 2 recordings' : ''].filter(Boolean).join('. ');
@@ -639,7 +638,6 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
   for (const k of ['singrec', 'singhiss', 'singclick', 'singap', 'singles']) { const f = Screens[k]; Screens[k] = a => { X.at = parseInt(a) || (k === 'singhiss' ? 5 : 23); return f(a); }; }
   /* Joshua's private way in */
   const letIn = () => { disk.set('.singpre', 1); enable(); go('singing'); toast('Singing lessons are open on this phone.'); };
-  let taps = []; document.addEventListener('pointerup', e => { const p = e.target.closest && e.target.closest('p'); if (T.OPEN || screen !== 'settings' || !p || !/^MusicMentor by JEMI\. Version/.test(p.textContent)) return; taps = [...taps.filter(t => Date.now() - t < 4000), Date.now()]; if (taps.length >= 5) { taps = []; setTimeout(letIn, 400); /* after the tap has finished, or it would land on the new screen */ } });
   if (/^#singing$/.test(location.hash)) { history.replaceState(null, '', location.pathname); if (S.name) letIn(); else { disk.set('.singpre', 1); enable(); } }
   /* a missed singing question may be due today, and Today was drawn before these lessons joined */
   if (screen === 'today' && Object.keys(S.miss).some(k => +k.split('.')[0] > base)) go('today');

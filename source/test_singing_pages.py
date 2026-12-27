@@ -24,7 +24,7 @@ try:
     go('learn'); ok('hidden from singers',pg.evaluate("Singing.entry()")=='' and 'Singing lessons' not in txt()); go('singles/1'); ok('hidden even by address',pg.evaluate("!view.innerText.includes('Beginner lesson 1')")); ok('hidden from the mentor',pg.evaluate("MORE[601]===undefined"))
     go('settings'); v=pg.locator('p:has-text("MusicMentor by JEMI. Version")'); v.scroll_into_view_if_needed()
     for _ in range(5): v.tap()
-    pg.wait_for_timeout(900); ok('5 taps on the version line let Joshua in','25 lessons for your voice' in txt()); shot('list')
+    pg.wait_for_timeout(900); ok('5 taps on the version line ask for the owner code','Owner code' in txt()); pg.evaluate("disk.set('.singpre',1)"); pg.reload(); pg.wait_for_timeout(500); go('singing'); ok('the hidden section opens on a phone that may see it','25 lessons for your voice' in txt()); shot('list')
     ok('the entry card',"singing" in pg.evaluate("Singing.entry()")); ok('his place in the theory lessons is untouched',pg.evaluate("cur()")==pg.evaluate("LEVELS[1].path[0]"))
     go('learn/singing'); ok('the card is at the top of the Singing section, above the levels',pg.evaluate("!!(document.querySelector('#singing [data-go=singing]').compareDocumentPosition(document.querySelector('.lv'))&4)")); shot('learn')
     # the 3 levels

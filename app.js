@@ -47,7 +47,9 @@ const WAS2 = { 105: 102, 110: 109, 212: 207 }, LEVELLED = Date.UTC(2026, 11, 28)
 function opens(i) { if (lvl(i) < level() || prev(i) === undefined || (i === 107 && appraised(1) && appraised(1).passed < LEVELLED)) return null; const q = prev(i), old = ADDED.includes(q) && !passed(q) && passed(prev(q)), was = passed(WAS[i]), was2 = passed(WAS2[i]), p = passed(q) || (old && old < JOINED ? old : 0) || (was && was < SECTIONED ? was : 0) || (was2 && was2 < LEVELLED ? was2 : 0); if (!p) return undefined; const [h, m] = S.time.split(':').map(Number), d = plus(new Date(p), 1); d.setHours(h, m, 0, 0); return d; }
 /* the first 2 lessons for the fault a singer is working on open at once, wherever they sit on the path */
 const planLes = () => { const id = S.plan && !S.plan.e ? S.plan.id : ckDone() ? Check.read(ckDone()).list[0].id : ''; return id ? Check.ISSUE[id].les.filter(k => lvl(k) <= level()).slice(0, 2) : []; };
-const isOpen = i => { if (lvl(i) > level()) return false; if (passed(i) || planLes().includes(i)) return true; const o = opens(i); return o === null || (o && now() >= o); };
+/* the owner view: Joshua sees every level, lesson and test without waiting (owner.js) */
+const own = () => !!disk.get('.own');
+const isOpen = i => { if (own()) return true; if (lvl(i) > level()) return false; if (passed(i) || planLes().includes(i)) return true; const o = opens(i); return o === null || (o && now() >= o); };
 function when(i) { const o = opens(i); if (!o) return ''; const t = clock(S.time); return day(o) === day() ? 'Opens today at ' + t : day(o) === day(plus(now(), 1)) ? 'Opens tomorrow at ' + t : 'Opens ' + o.toLocaleDateString('en-GB', { weekday: 'long' }) + ' at ' + t; }
 
 /* ---- drawings ---- */
@@ -106,7 +108,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '4.2';
+const VERSION = '4.3';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -196,6 +198,7 @@ const Screens = {
     <h3 class="sh">Your progress</h3><div class="sets">${line('<path d="M7 18a4.5 4.5 0 0 1-.6-8.9A6 6 0 0 1 18 10.5a3.8 3.8 0 0 1-.5 7.5zM9.5 13.5l2 2 3.5-4"/>', 'Save online', acct ? 'On' : 'Off', 'account')}${line('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', 'Get a progress code', '', 'backup')}${line('<path d="M12 15V3M7 8l5-5 5 5M4 20h16"/>', 'Restore with a code', '', 'restore')}</div>
     <h3 class="sh">Privacy</h3><div class="sets">${line('<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/>'.replace(/500/g, '5'), 'What we keep, and where', '', 'privacy')}<button class="set" data-go="delete" style="color:var(--rust)">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 26, 2.1)}<span class="grow">Delete my account</span></button></div>
     ${Guide.shown ? `<h3 class="sh">Help</h3><div class="sets"><button class="set" data-guide>${ic('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>', 26, 2.1)}<span class="grow">Watch how to use the app</span>${ic('<path d="M9 5l7 7-7 7"/>', 18, 2.4)}</button></div>` : ''}
+    ${own() ? `<h3 class="sh">Owner</h3><div class="sets">${line('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>', 'Owner view', 'On', 'owner')}</div>` : ''}
     ${installed() ? '' : `<h3 class="sh">The app</h3><div class="sets">${line('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>', 'Put it on your Home Screen', '', 'install')}</div>`}
     <p class="sm mute" style="text-align:center;margin-top:20px">MusicMentor by JEMI. Version ${VERSION}</p>`, { tab: 'settings' });
     $('#st').addEventListener('change', e => { if (!e.target.value) return; const had = S.alarm; S.time = e.target.value; mine(); go('settings'); toast(acct && acct.push ? 'Lessons and your reminder are now at ' + clock(S.time) : had && had !== S.time ? 'Lessons now open at ' + clock(S.time) + '. Change your alarm too.' : 'Lessons now open at ' + clock(S.time)); });
@@ -285,7 +288,7 @@ const Screens = {
       <h3 class="sh">Your level: ${v.name}</h3>${appraised(lv) ? `<div class="box card"><p class="sm">Appraisal passed: ${GRADES[appraised(lv).score]}. <button data-go="appraise/${lv}" style="text-decoration:underline">Take it again</button></p></div>` : c === undefined ? apCard(lv) : `<div class="box card"><b>${d} of ${v.path.length} ${v.name} lessons done</b><p class="sm" style="margin-top:4px">Finish them in every section, then the ${v.name} appraisal opens.</p>${lv === 1 ? '<button class="link" data-go="appraise/1" style="text-decoration:underline">Already sing well? Take the Beginner appraisal now</button>' : ''}</div>`}`, { tab: 'learn' });
       return;
     }
-    const has = [1, 2, 3].filter(q => z.les.some(k => lvl(k) === q)), n = has.includes(+at) ? +at : has.includes(lv) ? lv : has[has.length - 1], v = LEVELS[n], P = z.les.filter(k => lvl(k) === n), d = P.filter(passed).length, shut = n > lv, nx = P.find(k => !passed(k)), far = Math.max(0, P.indexOf(nx)) + 3;   /* the next 3 locked lessons show; the rest wait behind a button */
+    const has = [1, 2, 3].filter(q => z.les.some(k => lvl(k) === q)), n = has.includes(+at) ? +at : has.includes(lv) ? lv : has[has.length - 1], v = LEVELS[n], P = z.les.filter(k => lvl(k) === n), d = P.filter(passed).length, shut = n > lv && !own(), nx = P.find(k => !passed(k)), far = Math.max(0, P.indexOf(nx)) + 3;   /* the next 3 locked lessons show; the rest wait behind a button */
     const more = P.filter((k, i) => i > far && !passed(k) && (shut || !isOpen(k))).length;
     show(`${back('learn')}<div class="row between"><div class="grow"><h1>${z.name}</h1><p class="say">${shut ? `Opens after ${LEVELS[n - 1].name}.` : d === P.length ? 'All done here.' : d ? `${d} down, ${P.length - d} to go.` : `${P.length} ${P.length === 1 ? 'lesson' : 'lessons'} ready.`}</p></div><img src="art/${z.id === 'theory' ? 'book' : 'mic'}.webp" alt="" style="width:${z.id === 'theory' ? 92 : 70}px"></div>
     ${z.id === 'singing' ? singingEntry() : ''}<div class="lv" role="group" aria-label="Level">${has.map(q => `<button data-go="learn/${z.id}/${q}"${q === n ? ' aria-current="true"' : ''}>${LEVELS[q].name}</button>`).join('')}</div>
@@ -395,7 +398,7 @@ const Screens = {
   },
   /* the appraisal: 3 exercises, 2 tries each, then 10 questions. It is kept on this phone as it goes, so a phone call does not spoil it */
   appraise(a) {
-    const n = +a, v = LEVELS[n], ap = disk.get('.ap'), w = apWait(n); if (!v || n > level() || !(apOpen(n) || appraised(n))) return go('learn'); if (!S.range) return go('range');
+    const n = +a, v = LEVELS[n], ap = disk.get('.ap'), w = apWait(n); if (!v || (n > level() && !own()) || !(apOpen(n) || appraised(n))) return go('learn'); if (!S.range) return go('range');
     const on1 = ap && ap.n === n && !ap.end;
     show(`${back('learn')}<div class="row between"><div class="grow"><h1 style="font-size:36px">${v.name} appraisal</h1><p class="say">No help this time.</p></div><img src="art/mic.webp" alt="" style="width:88px"></div>
     <div class="stack" style="margin-top:18px;gap:10px"><p class="li">You sing 3 exercises. You get 2 tries at each, and the better one counts.</p><p class="li">Then you answer 10 questions from the lessons.</p><p class="li">A note counts only within ${v.limit}.</p><p class="li">Pass is 60, Merit is 75, Distinction is 87. You also need at least 7 of the 10 questions.</p><p class="li">Set aside about 10 minutes in a quiet place.</p></div>
@@ -512,8 +515,8 @@ const playBtn = (t, n) => `<button class="play" data-p="${t}" aria-label="Play $
 const coachCard = () => { const n = Coach.note(S); return n.need ? '' : `<button class="box mint coach" data-go="coach"><img src="art/av_chioma.webp" alt="" width="58" height="58"><span class="grow"><span class="hand" style="font-size:20px">Your coach noticed</span><br><b>${esc(n.h)}</b></span>${ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4)}</button>`; };
 /* ---- levels, reading lessons and appraisals ---- */
 const GRADES = ['', 'Pass', 'Merit', 'Distinction'], WAIT = 2 * 864e5;
-const exOpen = e => e.lv <= level() || S.best[e.id] !== undefined;   /* an exercise already sung stays open */
-const exList = (q, nx) => `<h3 class="sh" style="margin:${q > 1 ? 14 : 0}px 0 0">${LEVELS[q].name}</h3>${q > level() ? `<p class="sm mute">Opens after the ${LEVELS[q - 1].name} appraisal.</p>` : ''}${Voice.EX.filter(e => e.lv === q && exOpen(e)).map(e => `<button class="opt" data-go="sing/${e.id}" ${e === nx ? 'style="background:var(--sun)!important"' : ''}><span><b style="font:800 20px/1.2 var(--serif)">${e.title}</b><br><span class="sm">${e === weakEx() ? `Last time you got ${S.takes.filter(t => t.x === e.id).pop().s}. Get it to 60.` : e.sub}</span></span><span class="hand" style="font-size:24px;text-align:right;white-space:nowrap">${S.best[e.id] !== undefined ? 'Best ' + S.best[e.id] : e === nx ? 'Next' : ''}</span></button>`).join('')}`;
+const exOpen = e => own() || e.lv <= level() || S.best[e.id] !== undefined;   /* an exercise already sung stays open */
+const exList = (q, nx) => `<h3 class="sh" style="margin:${q > 1 ? 14 : 0}px 0 0">${LEVELS[q].name}</h3>${q > level() && !own() ? `<p class="sm mute">Opens after the ${LEVELS[q - 1].name} appraisal.</p>` : ''}${Voice.EX.filter(e => e.lv === q && exOpen(e)).map(e => `<button class="opt" data-go="sing/${e.id}" ${e === nx ? 'style="background:var(--sun)!important"' : ''}><span><b style="font:800 20px/1.2 var(--serif)">${e.title}</b><br><span class="sm">${e === weakEx() ? `Last time you got ${S.takes.filter(t => t.x === e.id).pop().s}. Get it to 60.` : e.sub}</span></span><span class="hand" style="font-size:24px;text-align:right;white-space:nowrap">${S.best[e.id] !== undefined ? 'Best ' + S.best[e.id] : e === nx ? 'Next' : ''}</span></button>`).join('')}`;
 const lessonEnd = (i, l) => `<h3 style="margin:22px 0 10px">Hold on to this</h3><div class="stack" style="gap:8px">${l.points.map(p => `<p class="li">${esc(p)}</p>`).join('')}</div>
     <div class="box pink" style="margin-top:18px"><b class="hand" style="font-weight:400;font-size:22px">When you sing</b><p>${esc(l.sing)}</p></div><div class="box card" style="margin-top:12px"><b class="hand" style="font-weight:400;font-size:22px">Try it today</b><p>${esc(l.home)}</p></div>
     <button class="btn line" data-go="ask/${i}" style="margin-top:20px">Ask the mentor</button><button class="btn" data-go="test/${i}" style="margin-top:10px">Take the test ${ARROW}</button>`;
@@ -533,8 +536,8 @@ function after(i) {
   return isOpen(k) ? `${called(k)} is open now: ${esc(L(k).title)}.` : `${called(k)}, ${esc(L(k).title)}, opens tomorrow at ${clock(S.time)}.`;
 }
 /* Beginner can be taken on day 1 by somebody who already sings well */
-const apOpen = n => n <= level() && (n === 1 || count(n) === LEVELS[n].path.length);
-const apWait = n => { const f = (disk.get('.apfail') || {})[n], o = f && new Date(f + WAIT); return o && now() < o ? (day(o) === day() ? 'later today' : day(o) === day(plus(now(), 1)) ? 'tomorrow' : 'on ' + o.toLocaleDateString('en-GB', { weekday: 'long' })) + ' at ' + clock(String(o.getHours()).padStart(2, '0') + ':' + String(o.getMinutes()).padStart(2, '0')) : ''; };
+const apOpen = n => own() || n <= level() && (n === 1 || count(n) === LEVELS[n].path.length);
+const apWait = n => { if (own()) return ''; const f = (disk.get('.apfail') || {})[n], o = f && new Date(f + WAIT); return o && now() < o ? (day(o) === day() ? 'later today' : day(o) === day(plus(now(), 1)) ? 'tomorrow' : 'on ' + o.toLocaleDateString('en-GB', { weekday: 'long' })) + ' at ' + clock(String(o.getHours()).padStart(2, '0') + ':' + String(o.getMinutes()).padStart(2, '0')) : ''; };
 const apCard = n => { const w = apWait(n); return `<div class="box sun"><p class="hand" style="font-size:20px">${w ? 'Try again ' + w : 'Ready now'}</p><h2 style="font-size:24px">${LEVELS[n].name} appraisal</h2><p class="sm" style="margin:6px 0 12px">3 exercises and 10 questions. No help.</p><button class="btn" data-go="appraise/${n}">${w ? 'What to work on' : 'Take the appraisal'} ${ARROW}</button></div>`; };
 const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const apNew = n => ({ n, ex: mix(Voice.EX.filter(e => e.lv === n && e.id !== 'hold').map(e => e.id)).slice(0, 3), got: [[], [], []], at: 0, q: mix(LEVELS[n].path.flatMap(k => [0, 1, 2].map(j => [k, j]))).slice(0, 10), i: 0, right: 0, miss: [], end: 0 });
@@ -638,7 +641,7 @@ function trail(cv) {
 }
 
 /* ---- the screens in extras.js, and the lock on paid levels ---- */
-Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens);
+Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens, OwnerScreens);
 for (const [n, lv] of [['lesson', k => lvl(+k)], ['test', k => lvl(+k)], ['appraise', k => +k], ['sing', k => (Voice.EX.find(e => e.id === k) || {}).lv]]) { const f = Screens[n]; Screens[n] = function (a, o) { return shutOut(lv(a)) ? go('access') : f.call(this, a, o); }; }
 
 /* ---- start ---- */
@@ -658,6 +661,6 @@ if (inbound) {
 const pend = disk.get('.pend');   /* the app may restart while the singer is reading the code in their mail */
 const wantTo = new URLSearchParams(location.search).get('paid') ? 'paid' : /^#(book|shop)$/.test(location.hash) ? location.hash.slice(1) : ''; if (wantTo) history.replaceState(null, '', location.pathname);
 go(arrived ? 'arrived' : wantTo ? wantTo : !acct && pend && Date.now() - pend.t < 9e5 ? 'account' : S.name ? 'today' : 'welcome');
-if (!['account', 'paid'].includes(screen)) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
+if (!['account', 'paid'].includes(screen) && !own() && !Owner.link()) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
 if (!arrived) checkMoved();
-note(); if (acct) { sync(); checkPush(); } getShop(); setTimeout(setVoices, 400);
+note(); if (acct) { sync(); checkPush(); } getShop(); setTimeout(setVoices, 400); Owner.start();
