@@ -24,6 +24,8 @@ try:
     g.evaluate("SH={...shop(),gate:true}"); x=g.evaluate(OPEN); ok('and still opens when paid access is on',x==[],x); g.reload(); g.wait_for_timeout(500); ok('it stays on',g.evaluate("own()"))
     g.evaluate("go('learn/theory/2')"); g.screenshot(path=str(OUT/'owner_theory.png'))
     g.evaluate("go('owner')"); g.click('#of'); g.wait_for_timeout(700); ok('off again, the locks are back',not g.evaluate("own()") and len(g.evaluate(OPEN))>60)
+    ok('and the hidden videos are hidden',g.evaluate("Singing.entry()")==''); g.evaluate("go('settings')"); g.locator('#osw').scroll_into_view_if_needed(); g.screenshot(path=str(OUT/'sw_off.png')); g.click('#osw'); g.wait_for_timeout(500); ok('1 tap in Settings turns it on again, with no code',g.evaluate("own()&&screen==='owner'"))
+    g.evaluate("go('settings')"); g.locator('#osw').scroll_into_view_if_needed(); g.wait_for_timeout(600); g.screenshot(path=str(OUT/'sw_on.png')); g.click('#osw'); g.wait_for_timeout(700); ok('and off again',not g.evaluate("own()")); ok('progress is the same after all that',g.evaluate("JSON.stringify(S)")==before)
     # the link, on a phone that has never opened the app
     g=page(phone()); g.goto(U+'#owner='+CODE); g.wait_for_timeout(1800); ok('the link opens it with no name, range or sign-in asked',g.evaluate("own()&&screen==='owner'&&!acct&&!location.hash"),g.evaluate("screen")); x=g.evaluate(OPEN); ok('everything is open there too',x==[],x)
     g=page(phone()); g.goto(U+'#owner=WRONGCODE1'); g.wait_for_timeout(1800); ok('a wrong link leaves the first page',g.evaluate("!own()&&screen==='welcome'"))

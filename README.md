@@ -2,7 +2,7 @@
 
 A daily singing and music theory app by JEMI.
 
-**Where things stand (27 December 2026):** version 4.3 is live on `gh-pages`. Build on `gh-pages` only: `main` holds the theory videos for posting, and `singing-lessons` and `levels-4.2` are old branches, already joined in. The 25 singing videos are in 3 levels and hidden (`OPEN` in singing.js) until Joshua opens them. New theory levels are proposed, not approved, so theory keeps its order. The videos and their rules are in ai-sales-video-kit, branch music-theory-wip, `agent/START_HERE.md`.
+**Where things stand (27 December 2026):** version 4.3.1 is live on `gh-pages`. Build on `gh-pages` only: `main` holds the theory videos for posting, and `singing-lessons` and `levels-4.2` are old branches, already joined in. The 25 singing videos are in 3 levels and hidden (`OPEN` in singing.js) until Joshua opens them. New theory levels are proposed, not approved, so theory keeps its order. The videos and their rules are in ai-sales-video-kit, branch music-theory-wip, `agent/START_HERE.md`.
 
 - `index.html`, `app.css`, `app.js`: screens, lesson unlocking, points, streak
 - `voice.js`: pitch detection, exercises, scoring and feedback rules (the rubric is in `scoreExercise` and `advise`)
@@ -45,4 +45,4 @@ Check-up answers stay on the phone (`.ck`). Only numbers go online (`checks` and
 
 Lesson videos here are small copies of the ones in the `main` branch.
 - `guide.js`: the "Watch this first" pop-up with an 80-second video (`video/guide-1.mp4`). It covers the app each time it opens, for everybody, until they have watched it to the end. `ON` at the top is the switch. `source/serve_test.js` keeps it out of the other tests unless GUIDE=1. Test: `source/test_guide.py`. The video is made in ai-sales-video-kit (branch music-theory-wip): `lessons/GUIDE`
-- `owner.js`: the owner view, since 4.3. On Joshua's phone every level, lesson, test, appraisal and hidden section is open, with no sign-in (`own()` in app.js; any new lock must let `own()` through). He turns it on with a private link, or with 5 taps on the version line in Settings and a code. The code is in the handoff note, never in this public repo. Test: `OWNER=<code> python3 source/test_owner.py`
+- `owner.js`: the owner view, since 4.3. On Joshua's phone every level, lesson, test, appraisal and hidden section is open, with no sign-in (`own()` in app.js; any new lock must let `own()` through). He turns it on with a private link, or with 5 taps on the version line in Settings and a code. After the first time there is a switch in Settings, under Owner, to go between the owner view and what a singer sees. The code is in the handoff note, never in this public repo. Test: `OWNER=<code> python3 source/test_owner.py`
