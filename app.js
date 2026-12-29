@@ -111,7 +111,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '4.4.1';
+const VERSION = '4.4.2';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -187,7 +187,7 @@ const Screens = {
     <div><label for="nm">Your first name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" value="${esc(S.name)}"></div>
     <div><label id="fl">Pick a face</label><div class="faces" role="group" aria-labelledby="fl">${FACES.map((f, i) => `<button data-f="${f}" aria-label="Face ${i + 1}" aria-pressed="${f === S.face}"><img src="art/av_${f}.webp" width="300" height="300" alt=""></button>`).join('')}</div></div>
     ${first ? `<div><label for="tm">What time should your lesson open?</label><input id="tm" type="time" value="${S.time}"><p class="sm mute" style="margin-top:7px">Pick a time you can keep. A new lesson opens the day after you pass the last one.</p></div>` : ''}
-    <button class="btn" id="ok">${first ? 'Next: find your range' : 'Save'} ${ARROW}</button></div>`, { bare: true });
+    <button class="btn" id="ok">${first ? ASK && !S.path ? 'Next' : 'Next: find your range' : 'Save'} ${ARROW}</button></div>`, { bare: true });
     view.querySelectorAll('[data-f]').forEach(b => on(b, () => { S.face = b.dataset.f; view.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
     on('#ok', () => { const n = $('#nm').value.trim(); if (!n) { toast('Type your first name'); $('#nm').focus(); return; } S.name = n; if (first) S.time = $('#tm').value || '19:00'; mine(); go(first ? MyList.ask() ? 'choose' : 'range' : 'settings'); });
   },
