@@ -1,0 +1,12 @@
+/* Song to notes against Vocadito (Bittner and others, 2021, CC BY 4.0): 40 solo singers in 7 languages, notes written by 2 musicians.
+   usage: node source/test_scribe_voca.js <folder with Audio and Annotations> [from] [to]. A note counts if it starts within 0.1 s and is the right semitone. The 2 musicians are scored against each other the same way, which is the fair ceiling */
+const S = require('../scribe.js'), V = require('../voice.js'), { wav } = require('./test_scribe.js'), fs = require('fs'), D = process.argv[2], lo = +process.argv[3] || 1, hi = +process.argv[4] || 40;
+const read = (i, a) => fs.readFileSync(`${D}/Annotations/Notes/vocadito_${i}_notes${a}.csv`, 'utf8').trim().split('\n').map(l => l.split(',').map(Number)).map(([at, f, len]) => ({ at, m: V.midi(f), len }));
+const f1 = (g, w, tol = .1, cents = .6) => { const used = new Set(); let ok = 0; for (const n of g) { let b = -1; w.forEach((x, i) => { if (!used.has(i) && Math.abs(x.at - n.at) <= tol && Math.abs(x.m - n.m) <= cents && (b < 0 || Math.abs(x.at - n.at) < Math.abs(w[b].at - n.at))) b = i; }); if (b >= 0) { used.add(b); ok++; } } return [ok, g.length, w.length]; };
+/* share of the sung time that has the right semitone, and only the time both call sung */
+const time = (g, w) => { let ok = 0, all = 0; for (const x of w) for (let t = x.at; t < x.at + x.len; t += .02) { const n = g.find(y => t >= y.at && t < y.at + y.len); if (!n) continue; all++; if (Math.abs(n.m - x.m) <= .6) ok++; } return [ok, all]; };
+(async () => {
+  const sum = { app: [0, 0, 0], people: [0, 0, 0], t: [0, 0], tp: [0, 0] }; let rows = []; const add = (k, v) => v.forEach((x, i) => { sum[k][i] += x; }), F = ([o, g, w]) => (200 * o / (g + w)).toFixed(0);
+  for (let i = lo; i <= hi; i++) { const x = wav(`${D}/Audio/vocadito_${i}.wav`), o = await S.run([x], 44100), g = o.notes.map(n => ({ ...n, m: n.p })), A = read(i, 'A1'), B = read(i, 'A2'), a = f1(g, A), b = f1(g, B), p = f1(A, B), s = +F(a) > +F(b) ? a : b; add('app', a); add('app', b); add('people', p); add('t', time(g, A)); add('t', time(g, B)); add('tp', time(A, B)); rows.push(`${i}:${F(a)}/${F(b)}(${F(p)})`); }
+  console.log(rows.join(' ')); console.log('app', F(sum.app) + '%', 'people with each other', F(sum.people) + '%', '| right pitch while singing: app', (100 * sum.t[0] / sum.t[1]).toFixed(1) + '%', 'people', (100 * sum.tp[0] / sum.tp[1]).toFixed(1) + '%', '| notes', sum.app[1], 'vs', sum.app[2]);
+})();

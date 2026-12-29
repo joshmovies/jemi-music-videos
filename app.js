@@ -370,7 +370,7 @@ const Screens = {
     const weak = nx === weakEx(), line = (to, d, h, s, end) => `<button class="set" data-go="${to}">${ic(d, 26, 2.1)}<span class="grow">${h}<br><span class="sm mute" style="font-weight:400">${s}</span></span>${end || ''}${ic('<path d="M9 5l7 7-7 7"/>', 18, 2.4)}</button>`;
     show(`<div class="row between"><div class="grow"><h1>Sing</h1><p class="say">Full voice, no shame.</p></div><img src="art/mic.webp" alt="" style="width:92px"></div>
     <div class="box sun" style="margin-top:16px"><p class="hand" style="font-size:20px">Next for you</p><h2 style="font-size:25px">${nx.title}</h2><p class="sm" style="margin:4px 0 12px">${weak ? `Last time you got ${S.takes.filter(t => t.x === nx.id).pop().s}. Get it to 60.` : nx.sub}${S.best[nx.id] !== undefined && !weak ? '. Your best is ' + S.best[nx.id] : ''}</p><button class="btn" data-go="sing/${nx.id}">Sing it ${ARROW}</button><button class="link" data-go="warm" style="color:var(--ink);text-decoration:underline;margin-bottom:-10px">${warmToday() ? 'You have warmed up today. Do it again' : 'Warm up first, about 4 minutes'}</button></div>
-    <h3 class="sh">Songs</h3><div class="sets">${line('songs', '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', 'Hymns in parts', 'Soprano, alto and tenor')}${line('free', MIC, 'Your own song', 'Sing for up to 1 minute', S.best.free !== undefined ? `<span class="val">Best ${S.best.free}</span>` : '')}${line('track', '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z"/>', 'Over a track', 'A full song with your music playing')}</div>
+    <h3 class="sh">Songs</h3><div class="sets">${line('songs', '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', 'Hymns in parts', 'Soprano, alto and tenor')}${line('free', MIC, 'Your own song', 'Sing for up to 1 minute', S.best.free !== undefined ? `<span class="val">Best ${S.best.free}</span>` : '')}${line('track', '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z"/>', 'Over a track', 'A full song with your music playing')}${line('tonotes', '<path d="M4 5h10M4 10h7M4 15h5"/><path d="M17 17V7l4-1M17 17a2.3 2.3 0 1 1-4.6 0 2.3 2.3 0 0 1 4.600 0z"/>'.replace('600', '6'), 'Song to notes', 'Sing it and get the sol-fa')}</div>
     <h3 class="sh">Tools</h3><div class="sets">${line('piano', '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M9 12v7M15 12v7M7.500 5v7h3V5M13.500 5v7h3V5"/>'.replace(/500/g, '5'), 'The piano', 'Find your key and your range')}${line('rhythm', '<path d="M8 3h8l3 18H5zM12 16l5-11"/>', 'Rhythm', 'Tap it in time')}${line('camera', '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.500-3h5L16 7"/><circle cx="12" cy="13.500" r="3.500"/>'.replace(/500/g, '5'), 'The camera <i class="tag">Beta</i>', 'See how you stand')}${line('exercises', '<path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/>', 'All exercises', Voice.EX.length + ' in 3 levels')}</div>
     <p class="sm mute" style="margin-top:16px">If singing hurts or your voice goes hoarse, stop and rest it. If it still hurts, or you stay hoarse for more than 3 weeks, get your throat checked.</p>${S.range.est ? '<button class="link" data-go="range">We are using a middle range. Measure yours</button>' : ''}`, { tab: 'practise' });
   },
@@ -645,11 +645,11 @@ function trail(cv) {
 }
 
 /* ---- the screens in extras.js, and the lock on paid levels ---- */
-Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens, OwnerScreens, ListScreens);
+Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens, OwnerScreens, ListScreens, NoteScreens);
 for (const [n, lv] of [['lesson', k => lvl(+k)], ['test', k => lvl(+k)], ['appraise', k => +k], ['sing', k => (Voice.EX.find(e => e.id === k) || {}).lv]]) { const f = Screens[n]; Screens[n] = function (a, o) { return shutOut(lv(a)) ? go('access') : f.call(this, a, o); }; }
 
 /* ---- start ---- */
-document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range', 'camera', 'track', 'beat', 'warm'].includes(screen)) go(quitTo || afterRange || (screen === 'warm' ? 'warm' : screen === 'beat' ? 'rhythm' : 'practise')); else if (!document.hidden) { if (['today', 'learn'].includes(screen)) go(here()); if (acct) sync(); } else if (dirty) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && ['sing', 'free', 'range', 'camera', 'track', 'beat', 'warm', 'tonotes1'].includes(screen)) go(screen === 'tonotes1' ? 'tonotes' : quitTo || afterRange || (screen === 'warm' ? 'warm' : screen === 'beat' ? 'rhythm' : 'practise')); else if (!document.hidden) { if (['today', 'learn'].includes(screen)) go(here()); if (acct) sync(); } else if (dirty) sync(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');
 if (navigator.storage && navigator.storage.persist && S.name) navigator.storage.persist();
 /* arriving from the old address with progress in the link */
@@ -663,7 +663,7 @@ if (inbound) {
   if (!isIOS || installed()) history.replaceState(null, '', location.pathname);
 }
 const pend = disk.get('.pend');   /* the app may restart while the singer is reading the code in their mail */
-const wantTo = new URLSearchParams(location.search).get('paid') ? 'paid' : /^#(book|shop)$/.test(location.hash) ? location.hash.slice(1) : ''; if (wantTo) history.replaceState(null, '', location.pathname);
+const wantTo = new URLSearchParams(location.search).get('paid') ? 'paid' : /^#(tonotes|tune\/\d+)$/.test(location.hash) ? location.hash.slice(1) : /^#(book|shop)$/.test(location.hash) ? location.hash.slice(1) : ''; if (wantTo) history.replaceState(null, '', location.pathname);
 go(arrived ? 'arrived' : wantTo ? wantTo : !acct && pend && Date.now() - pend.t < 9e5 ? 'account' : S.name ? MyList.ask() ? 'choose' : 'today' : 'welcome');
 if (!['account', 'paid', 'choose'].includes(screen) && !(ASK && !S.path) && !own() && !Owner.link()) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
 if (!arrived) checkMoved();
