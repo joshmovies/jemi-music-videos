@@ -34,9 +34,36 @@ const Split = (() => {
     }
     for (const k of want) for (const c of out[k]) for (let i = 0; i < n; i++) c[i] = c[i] / wt[i] * sd; return { parts: out, fit };
   }
+  /* ---- the quick way: Spleeter (Deezer; Hennequin and others, 2020), MIT, about 25 times faster than Demucs and a little less clean. It looks at the loudness of 11.9 s at a time and says how much of each spot is the voice.
+     run(picture) gives back the voice's own loudness, the same shape: [2 channels, 1, 512 looks, 1024 pitches]. have(q) gives a piece that was already done, keep(q, mask) puts one away, so a stopped song can carry on. Out: how many pieces. apply() then makes the sound ---- */
+  const QT = 512, QB = 1024;
+  async function quick(run, L, R, { have, keep, tick }) {
+    const g0 = L instanceof Int16Array ? 1 / 32768 : 1, n = L.length, O = N - HOP, P = Math.ceil(Math.ceil((n + O) / HOP) / QT), S2 = QT * QB, look = f => { const s = f * HOP - O; for (let i = 0; i < N; i++) { const k = s + i, on = k >= 0 && k < n; re[i] = on ? L[k] * win[i] * g0 : 0; im[i] = on ? R[k] * win[i] * g0 : 0; } fft(re, im, false); };
+    for (let q = 0; q < P; q++) {
+      if (!(have && await have(q))) {
+        const x = new Float32Array(2 * S2); for (let t = 0; t < QT; t++) { look(q * QT + t); for (let k = 0; k < QB; k++) { const g = (N - k) % N, o = t * QB + k; x[o] = Math.hypot(re[k] + re[g], im[k] - im[g]) / 2; x[S2 + o] = Math.hypot(im[k] + im[g], re[g] - re[k]) / 2; } }
+        const v = await run(x), m = new Uint8Array(2 * S2); for (let i = 0; i < m.length; i++) m[i] = Math.round(255 * Math.sqrt(Math.min(1, v[i] / (x[i] + 1e-9)))); await keep(q, m);
+      } if (tick) await tick((q + 1) / P);
+    }
+    return P;
+  }
+  /* the second half of the quick way: the masks (1 at a time) back to sound. L and R are whole numbers (Int16Array), to save memory: they become the band, and the voice comes back */
+  async function apply(L, R, P, mask, tick) {
+    const n = L.length, O = N - HOP, S2 = QT * QB, vl = new Int16Array(n), vr = new Int16Array(n), ol = new Float32Array(N), or = new Float32Array(N), wt = new Float32Array(N), cap = x => x > 32767 ? 32767 : x < -32768 ? -32768 : Math.round(x); let done = 0;   /* ol, or, wt: the samples still being added up */
+    const out = to => { for (; done < to && done < n; done++) { const j = done % N, w = Math.max(1e-6, wt[j]), a = ol[j] / w, b = or[j] / w; vl[done] = cap(a); vr[done] = cap(b); L[done] = cap(L[done] - a); R[done] = cap(R[done] - b); ol[j] = or[j] = wt[j] = 0; } };
+    for (let q = 0; q < P; q++) { const m = await mask(q); if (!m) throw new Error('mask'); for (let t = 0; t < QT; t++) {
+      const s = (q * QT + t) * HOP - O; if (s >= n) break; out(s);   /* everything before this look is finished */
+      for (let i = 0; i < N; i++) { const k = s + i, on = k >= 0 && k < n; re[i] = on ? L[k] * win[i] : 0; im[i] = on ? R[k] * win[i] : 0; } fft(re, im, false);
+      let ha = 0, hb = 0; for (let k = QB - 128; k < QB; k++) { ha += m[t * QB + k]; hb += m[S2 + t * QB + k]; } ha /= 128 * 255; hb /= 128 * 255;   /* above 11 kHz the model says nothing, so the highest part it did hear decides */
+      for (let k = 0; k <= N / 2; k++) { const g = (N - k) % N, a = k < QB ? m[t * QB + k] / 255 : ha, b = k < QB ? m[S2 + t * QB + k] / 255 : hb, lr = (re[k] + re[g]) / 2 * a, li = (im[k] - im[g]) / 2 * a, rr = (im[k] + im[g]) / 2 * b, ri = (re[g] - re[k]) / 2 * b; re[k] = lr - ri; im[k] = li + rr; if (g !== k) { re[g] = lr + ri; im[g] = rr - li; } }
+      fft(re, im, true); for (let i = 0; i < N; i++) { const k = s + i; if (k >= 0 && k < n) { const j = k % N; ol[j] += re[i] / N * win[i]; or[j] += im[i] / N * win[i]; wt[j] += win[i] * win[i]; } } } if (tick) await tick((q + 1) / P); }
+    out(n); return [vl, vr];
+  }
+  /* only the low end, so the bass can be heard on its own */
+  function low(x, sr, fc = 160) { let y = x; const w = 2 * Math.PI * fc / sr, al = Math.sin(w) / 1.414, c = Math.cos(w), a0 = 1 + al, b0 = (1 - c) / 2 / a0, b1 = (1 - c) / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0; for (const dir of [1, -1, 1, -1]) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const o = new Float32Array(y.length); for (let j = 0; j < y.length; j++) { const i = dir > 0 ? j : y.length - 1 - j, v = b0 * y[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; o[i] = v; } y = o; } return y; }
   /* ---- chords. The picture of the sound the BTC model was trained on: 144 pitches, 24 to the octave from C1, 10.8 looks a second, the same as librosa's cqt ---- */
   const CQ = { sr: 22050, hop: 2048, bins: 144, mean: -2.2279364109039306, std: 1.719106559064301, T: 108 };
-  function half(L, R) { const n = L.length >> 1, o = new Float32Array(n), F = [.0024, -.0117, .0342, -.0836, .3076, .5, .3076, -.0836, .0342, -.0117, .0024]; for (let i = 0; i < n; i++) { let s = 0; for (let j = -5; j <= 5; j++) { const k = 2 * i + j; if (k >= 0 && k < L.length) s += (L[k] + R[k]) / 2 * F[j + 5]; } o[i] = s; } return o; }
+  function half(L, R) { const g = L instanceof Int16Array ? 1 / 32768 : 1, n = L.length >> 1, o = new Float32Array(n), F = [.0024, -.0117, .0342, -.0836, .3076, .5, .3076, -.0836, .0342, -.0117, .0024]; for (let i = 0; i < n; i++) { let s = 0; for (let j = -5; j <= 5; j++) { const k = 2 * i + j; if (k >= 0 && k < L.length) s += (L[k] + R[k]) / 2 * F[j + 5]; } o[i] = s * g; } return o; }
   async function picture(x, tick) {
     const n = Math.floor(x.length / CQ.hop) + 1, out = new Float32Array(n * CQ.bins), a = 2 ** (2 / 24), Q = (a + 1) / (a - 1);
     for (let b = 0; b < CQ.bins; b++) { const f = 32.70319566257483 * 2 ** (b / 24), len = Q * CQ.sr / f, h = Math.floor(len / 2), W = 2 * h + 1, c = new Float32Array(W), s = new Float32Array(W); let sum = 0; for (let i = 0; i < W; i++) { const w = .5 + .5 * Math.cos(2 * Math.PI * (i - h) / len), p = 2 * Math.PI * f * (i - h) / CQ.sr; c[i] = w * Math.cos(p); s[i] = w * Math.sin(p); sum += w; } const g = Math.sqrt(len) / sum;
@@ -61,7 +88,10 @@ const Split = (() => {
       for (let k = 3; k <= 9; k++) { const m = n.m + dir * k; if (tone.includes(pc(m))) can.push([m, k]); } if (!can.length) for (let k = 3; k <= 5; k++) if (scale.includes(pc(n.m + dir * k))) can.push([n.m + dir * k, k]);
       const cost = ([m, k]) => (k > 5 ? k - 5 : 0) + (was === null ? 0 : Math.abs(m - was) * .5); const m = can.sort((a, b) => cost(a) - cost(b))[0]; was = m ? m[0] : n.m + dir * 4; return { m: was, at: n.at, len: n.len }; });
   }
-  return { SR, LEN, KIND, spectrum, sound, song, half, picture, chords, home, inKey, part };
+  /* sound to a WAV file. down: keep 1 sample in 2 and 1 channel, for storing */
+function wav(l, r, down) { const st = down ? 2 : 1, ch = down ? 1 : 2, n = Math.floor(l.length / st), v = new DataView(new ArrayBuffer(44 + n * ch * 2)), w = (p, s) => [...s].forEach((c, i) => v.setUint8(p + i, c.charCodeAt(0))), rate = SR / st; let top = 1; const whole = l instanceof Int16Array; if (!whole) for (let i = 0; i < l.length; i++) top = Math.max(top, Math.abs(l[i]), Math.abs(r[i])); w(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, rate, true); v.setUint32(28, rate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * ch * 2, true); const s = whole ? 1 : 32000 / top;
+    for (let i = 0, p = 44; i < n; i++) { if (down) { const k = 2 * i, a = (l[k] + r[k]) / 2, b = k + 1 < l.length ? (l[k + 1] + r[k + 1]) / 2 : a, c = k ? (l[k - 1] + r[k - 1]) / 2 : a; v.setInt16(p, (a / 2 + b / 4 + c / 4) * s, true); p += 2; } else { v.setInt16(p, l[i] * s, true); v.setInt16(p + 2, r[i] * s, true); p += 4; } } return new Blob([v], { type: 'audio/wav' }); }
+  return { SR, LEN, KIND, spectrum, sound, song, quick, apply, low, wav, half, picture, chords, home, inKey, part };
 })();
 if (typeof module !== 'undefined') module.exports = Split;
 if (typeof globalThis !== 'undefined') globalThis.Split = Split;

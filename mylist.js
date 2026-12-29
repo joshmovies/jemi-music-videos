@@ -46,7 +46,7 @@ const MyList = (() => {
     return care.concat([1, 2, 3].flatMap(q => { const l = all.filter(k => lvl(k) === q && !care.includes(k)), next = {}; l.forEach(k => (next[group(k)] = next[group(k)] || []).push(k)); Object.values(next).forEach(g => g.sort((a, b) => at(a) - at(b))); return l.map(k => next[group(k)].shift()); }));
   }
   const isOn = () => !!(S.path && S.path.m === 'list' && S.path.l.length), order = () => isOn() ? S.path.l.filter(k => L(k)) : [], has = k => order().includes(+k), can = k => lvl(k) <= level();
-  const next = i => { const o = order(), at = i === undefined ? -1 : o.indexOf(i), ok = k => !passed(k) && can(k) && k !== i; const a = o.slice(at + 1).find(ok); return a === undefined ? o.find(ok) : a; };
+  const next = i => { const o = order(), at = i === undefined ? -1 : o.indexOf(i), ok = k => !passed(k) && (can(k) || own()) && k !== i; const a = o.slice(at + 1).find(ok); return a === undefined ? o.find(ok) : a; };
   /* when a lesson opens because of the list: null = now, a date, or undefined = not by the list */
   function opens(k) {
     const o = order(), at = o.indexOf(k); if (at < 0 || !can(k)) return undefined; const b = o.slice(0, at).filter(can); if (b.some(x => !passed(x))) return undefined; if (!b.length) return null;
@@ -63,7 +63,9 @@ const MyList = (() => {
   /* a lesson on the list: the line above the video, the card under it, and the stop */
   function video(i) {
     if (!has(i)) return; const v = $('video'), n = next(i), m = v && MARKS[vid(i)], b = m && m[0] ? near(i, -1) : undefined;
-    const card = `<div class="box mint" id="mynext" style="margin-top:12px">${n === undefined ? '<b class="hand" style="font-weight:400;font-size:22px">This is the last one on your list for now.</b>' : `<span class="hand" style="font-size:21px">Next on your list</span><br><b class="th">${title(n)}</b><br><span class="sm">${place(n)}. ${passed(i) ? says(n) : 'Pass the test first.'}</span>`}</div>`;
+    /* 1 tap goes on: to the next lesson if it is open, to the test if this one is not passed yet, or to the list */
+    const ready1 = n !== undefined && isOpen(n), to = ready1 ? 'lesson/' + n : n !== undefined && !passed(i) ? (i > 600 ? 'singtest/' + (i - 600) : 'test/' + i) : 'mylist';
+    const card = `<button class="box mint row" id="mynext" data-go="${to}" style="width:100%;text-align:left;margin-top:12px"><span class="grow">${n === undefined ? '<b class="hand" style="font-weight:400;font-size:22px">This is the last one on your list for now.</b><br><span class="sm">Back to your list</span>' : `<span class="hand" style="font-size:21px">Next on your list</span><br><b class="th">${title(n)}</b><br><span class="sm">${place(n)}. ${ready1 ? 'Open now. Tap to go there.' : passed(i) ? says(n) : 'Tap to take the test first. It is 3 questions.'}</span>`}</span>${ic('<path d="M9 5l7 7-7 7"/>', 20, 2.4)}</button>`;
     if (!v) { const h = view.querySelector('h1'); if (h) h.insertAdjacentHTML('afterend', card); return; }
     if (b !== undefined && !passed(b)) v.insertAdjacentHTML('beforebegin', `<div class="box card sm" id="mylast" style="margin-bottom:12px">"Last time" in this video means <button data-go="${b > 600 ? 'singles/' + (b - 600) : 'lesson/' + b}" style="text-decoration:underline;min-height:30px;text-align:left"><b>${title(b)}</b></button>. You can watch it first, or carry on.</div>`);
     v.insertAdjacentHTML('afterend', card); if (!m || !m[1] || near(i, 1) === n) return;   /* the video is right, so it plays to the end */
@@ -76,11 +78,15 @@ const MyList = (() => {
     const n = next(i); if (n !== undefined) return `Next on your list: ${title(n)}. ${says(n)}`;
     const w = order().find(k => !passed(k)), v = LEVELS[level()].name; return w === undefined ? 'That was the last lesson on your list. Well done!' : `That was the last ${v} lesson on your list. ${title(w)} opens after the ${v} appraisal.`;
   };
+  /* where a lesson on the list goes back to: the list, unless the singer came to it through a section */
+  let via = ''; const went = n => { if (n === 'mylist' || n === 'today') via = 'list'; else if (n === 'learn') via = 'section'; }, home1 = (i, other) => has(i) && via !== 'section' ? 'mylist' : other;
+  /* the buttons after a passed test: straight to the next lesson on the list, or back to the list */
+  const on1 = (i, sing) => { const n = next(i), go1 = n !== undefined && isOpen(n), s = sing ? `<button class="${go1 ? 'link' : 'btn line'}" data-go="${sing[0]}"${go1 ? '' : ' style="margin-top:12px"'}>${sing[1]}</button>` : ''; return (go1 ? `<button class="btn" id="nxl" data-go="lesson/${n}"><span>Next: ${title(n)}</span> ${ARROW}</button><button class="btn line" data-go="mylist" style="margin-top:12px">Back to my list</button>` : `<button class="btn" data-go="mylist">Back to my list ${ARROW}</button>`) + s; };
   const count = () => [order().filter(passed).length, order().length];
   const card = () => { if (!isOn()) return ''; const [d, n] = count(), k = next(); return row('mylist', 'Made for you', 'Your list', `${d} of ${n} done${k === undefined ? '' : `. Next: ${title(k)}`}`, 'mint'); };
   const link = () => { if (!isOn()) return ''; const [d, n] = count(); return `<button class="link" data-go="mylist" style="justify-content:space-between;padding:0 2px"><span>Your list, ${d} of ${n} done</span><span style="text-decoration:underline">See it</span></button>`; };
   const choose = (m, l = []) => { S.path = { m, t: Math.max(Date.now(), S.path ? S.path.t + 1 : 1), l }; save(); };
-  return { Q, T, topics, build, isOn, order, has, next, opens, lastOf, near, vid, video, after, card, link, choose, place, title, says, ask: () => ASK && !!S.name && !S.path };
+  return { Q, T, topics, build, isOn, order, has, next, opens, lastOf, near, vid, video, after, card, link, choose, went, home1, on1, place, title, says, ask: () => ASK && !!S.name && !S.path };
 })();
 
 const ListScreens = {

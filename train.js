@@ -189,7 +189,7 @@ const TrainScreens = {
     on('#d3', () => { if (!confirm(acct ? 'Clear this phone and sign out? Your progress stays online.' : 'Delete your lessons, scores and recordings from this phone? This cannot be undone.')) return; const k = acct && acct.key; remindOff().catch(() => { }).then(() => k && api('out', { key: k }).catch(() => { })); forget(); wipePhone(); go('welcome'); });
   }
 };
-const wipePhone = () => { try { Object.keys(localStorage).filter(k => k.startsWith(KEY) && k !== KEY + '.dev').forEach(k => localStorage.removeItem(k)); } catch (e) { } Takes.clear().catch(() => { }); Songs.clear(); S = fresh(); };
+const wipePhone = () => { try { Object.keys(localStorage).filter(k => k.startsWith(KEY) && k !== KEY + '.dev').forEach(k => localStorage.removeItem(k)); } catch (e) { } Takes.clear().catch(() => { }); Songs.clear(); Full.cancel(true); S = fresh(); };
 const sungOf = (r, doh) => ({ score: r.score, parts: r.parts, hits: r.hits, total: r.total, doh, notes: r.notes.map(n => ({ s: n.s, c: n.c })) });
 
 /* ---- the league demo: a week in 14 seconds. Labelled as a demo, and nobody in it is given a name ---- */

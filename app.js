@@ -75,7 +75,7 @@ function show(html, { tab = '', bare = false } = {}) {
   if (tab) nav.innerHTML = Object.entries(TABS).map(([k, [n, d]]) => k === 'practise' ? `<button class="sg" data-go="practise"${tab === k ? ' aria-current="page"' : ''}><i>${ic(d, 25)}</i>${n}</button>` : `<button data-go="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(d, 24, 2.2)}${n}</button>`).join('');
 }
 let learnAt = ''; const here = () => screen === 'learn' && learnAt ? 'learn/' + learnAt : screen;   /* the section a singer is looking at, so coming back to the app does not close it */
-function go(to) { if (leave) { const f = leave; leave = null; f(); } const [n, ...q] = to.split('/'), a = q.length ? q.join('/') : undefined; screen = n; quitTo = ''; if (n !== 'range' && n !== 'piano') afterRange = ''; if (TABS[n] || n === 'settings') home = n; (Screens[n] || Screens.today)(a); }
+function go(to) { if (leave) { const f = leave; leave = null; f(); } const [n, ...q] = to.split('/'), a = q.length ? q.join('/') : undefined; screen = n; quitTo = ''; MyList.went(n); if (n !== 'range' && n !== 'piano') afterRange = ''; if (TABS[n] || n === 'settings') home = n; (Screens[n] || Screens.today)(a); Full.paint(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
 const on = (s, f) => { const e = typeof s === 'string' ? $(s) : s; if (e) e.addEventListener('click', f); };
 let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.className = 'on'; clearTimeout(tt); tt = setTimeout(() => t.className = '', 3200); }
@@ -111,7 +111,7 @@ function takeIn(n) {
   save(); return true;
 }
 
-const VERSION = '4.4.2';
+const VERSION = '4.5';
 /* ---- online: sign in with an email, keep both copies the same ---- */
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos'; } catch (e) { return 'Africa/Lagos'; } })();
 const SAY = { email: 'Check the email address and try again.', wrong: 'That code is not right. Check it and try again.', old: 'That code has expired. Ask for a new one.', slow: 'Too many tries. Wait an hour, then try again.', full: 'Too many people are signing in today. Try again tomorrow. Your progress is safe on this phone.', signin: 'You have been signed out. Sign in again.', denied: 'Notifications are blocked for MusicMentor. Turn them on in your phone settings.', push: 'The reminder could not be sent. Turn it off, then on again.', nophone: 'Turn the reminder off, then on again.', taken: 'Somebody just took that time. Pick another one.', two: 'You already have 2 sessions booked with this email.', name: 'Type your name.', askfull: 'The mentor has answered a lot today. Try again tomorrow.', nocode: 'That code does not work. Check it with whoever gave it to you.', usedcode: 'You have already used that code.', nosale: 'This is not on sale yet.', many: 'Too many phones on this account. Turn the reminder off on one of them.' };
@@ -309,7 +309,7 @@ const Screens = {
     const i = +n, l = L(i); if (!l || !isOpen(i)) return go(l ? 'learn/' + sec(i).id : 'learn');
     if (l.body) return read(i, l);
     const f = 'video/L' + String(i + 1).padStart(2, '0');
-    show(`${back('learn/' + sec(i).id)}<p class="hand" style="font-size:21px;color:var(--rust)">${called(i)}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1><video controls playsinline preload="none" poster="${f}.webp" src="${f}.mp4"></video><p class="sm mute" id="verr" hidden style="margin-top:8px">The video needs data to load. The points below cover the same lesson.</p>
+    show(`${back(MyList.home1(i, 'learn/' + sec(i).id))}<p class="hand" style="font-size:21px;color:var(--rust)">${called(i)}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1><video controls playsinline preload="none" poster="${f}.webp" src="${f}.mp4"></video><p class="sm mute" id="verr" hidden style="margin-top:8px">The video needs data to load. The points below cover the same lesson.</p>
     ${lessonEnd(i, l)}`, { bare: true });
     const v = $('video'); v.addEventListener('error', () => { $('#verr').hidden = false; }); leave = () => v.pause(); MyList.video(i);
   },
@@ -323,7 +323,7 @@ const Screens = {
     const done = () => {
       const ok = right >= 2, was = passed(i);
       if (ok) { const o = S.lessons[i] || {}; S.lessons[i] = { passed: o.passed || Date.now(), score: Math.max(o.score || 0, right) }; save(); if (!was) { earn(20); } }
-      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + after(i)) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button>${acct ? '' : '<button class="link" data-go="account" style="color:var(--teal)">Save this online so you never lose it</button>'}<button class="link" data-go="today">Back to Today</button>` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
+      show(`<div style="text-align:center;padding-top:7vh"><img src="art/av_${S.face}.webp" alt="" class="pop" style="width:150px;margin:0 auto 18px"><p class="big">${right}/3</p><h1 style="font-size:32px;margin-top:12px">${ok ? (right === 3 ? 'All correct. Sharp!' : 'You passed.') : 'Not yet. Watch it again.'}</h1><p class="mute" style="margin:10px auto 26px;max-width:300px">${ok ? (was ? 'You had already passed this one, so your points stay the same.' : '20 points added. ' + after(i)) : 'You need 2 out of 3 to open the next lesson. Try again straight away if you like.'}</p>${ok ? `${MyList.has(i) ? MyList.on1(i, [S.range ? 'sing/' + nextEx().id : 'range', 'Sing something first']) : `<button class="btn" data-go="${S.range ? 'sing/' + nextEx().id : 'range'}">Now sing something ${ARROW}</button>`}${acct ? '' : '<button class="link" data-go="account" style="color:var(--teal)">Save this online so you never lose it</button>'}${MyList.has(i) ? '' : '<button class="link" data-go="today">Back to Today</button>'}` : `<button class="btn" data-go="lesson/${i}">Watch again ${ARROW}</button><button class="link" data-go="test/${i}">Try the test again</button>`}</div>`, { bare: true });
     };
     ask();
   },
@@ -527,7 +527,7 @@ const lessonEnd = (i, l) => `<h3 style="margin:22px 0 10px">Hold on to this</h3>
 const playNotes = a => Voice.play(a.flatMap((m, j) => [].concat(m).map((q, _, c) => ({ m: q, at: j * .8, len: c.length > 1 ? 1.5 : .76, v: c.length > 1 ? 1.15 / c.length : 1 }))));
 function read(i, l) {
   let snd = null; leave = () => { snd && snd.stop(); const v = $('video'); if (v) v.pause(); };
-  show(`${back('learn/' + sec(i).id)}<p class="hand" style="font-size:21px;color:var(--rust)">${LEVELS[lvl(i)].name}, ${called(i).toLowerCase()}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1>${l.video ? `<video controls playsinline preload="none" poster="video/${l.video}.webp" src="video/${l.video}.mp4" style="margin-bottom:18px"></video>` : ''}<div class="stack" style="gap:16px;font-size:17px;line-height:1.5">${l.body.map(([t, p, b], j) => `<div><p>${esc(t)}</p>${p ? `<button class="btn line" data-h="${j}" style="margin-top:10px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 24).replace('<svg', '<svg style="color:inherit"')}${esc(b)}</button>` : ''}</div>`).join('')}</div>${lessonEnd(i, l)}`, { bare: true });
+  show(`${back(MyList.home1(i, 'learn/' + sec(i).id))}<p class="hand" style="font-size:21px;color:var(--rust)">${LEVELS[lvl(i)].name}, ${called(i).toLowerCase()}</p><h1 style="font-size:32px;margin-bottom:14px">${esc(l.title)}</h1>${l.video ? `<video controls playsinline preload="none" poster="video/${l.video}.webp" src="video/${l.video}.mp4" style="margin-bottom:18px"></video>` : ''}<div class="stack" style="gap:16px;font-size:17px;line-height:1.5">${l.body.map(([t, p, b], j) => `<div><p>${esc(t)}</p>${p ? `<button class="btn line" data-h="${j}" style="margin-top:10px">${ic('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>', 24).replace('<svg', '<svg style="color:inherit"')}${esc(b)}</button>` : ''}</div>`).join('')}</div>${lessonEnd(i, l)}`, { bare: true });
   view.querySelectorAll('[data-h]').forEach(b => on(b, () => { if (snd) snd.stop(); snd = playNotes(l.body[+b.dataset.h][1]); })); MyList.video(i);
 }
 /* what comes after lesson i is passed */
@@ -645,7 +645,7 @@ function trail(cv) {
 }
 
 /* ---- the screens in extras.js, and the lock on paid levels ---- */
-Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens, OwnerScreens, ListScreens, NoteScreens);
+Object.assign(Screens, MoreScreens, TrainScreens, PianoScreens, OwnerScreens, ListScreens, NoteScreens, FullScreens);
 for (const [n, lv] of [['lesson', k => lvl(+k)], ['test', k => lvl(+k)], ['appraise', k => +k], ['sing', k => (Voice.EX.find(e => e.id === k) || {}).lv]]) { const f = Screens[n]; Screens[n] = function (a, o) { return shutOut(lv(a)) ? go('access') : f.call(this, a, o); }; }
 
 /* ---- start ---- */
@@ -667,4 +667,4 @@ const wantTo = new URLSearchParams(location.search).get('paid') ? 'paid' : /^#(t
 go(arrived ? 'arrived' : wantTo ? wantTo : !acct && pend && Date.now() - pend.t < 9e5 ? 'account' : S.name ? MyList.ask() ? 'choose' : 'today' : 'welcome');
 if (!['account', 'paid', 'choose'].includes(screen) && !(ASK && !S.path) && !own() && !Owner.link()) Guide.start();   /* the "Watch this first" pop-up, in guide.js */
 if (!arrived) checkMoved();
-note(); if (acct) { sync(); checkPush(); } getShop(); setTimeout(setVoices, 400); Owner.start();
+note(); if (acct) { sync(); checkPush(); } getShop(); setTimeout(setVoices, 400); Owner.start(); setTimeout(() => Full.resume(), 800);
