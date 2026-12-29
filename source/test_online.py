@@ -22,7 +22,7 @@ try:
     # old progress from version 1.4
     old=dict(name='Joshua',face='david',time='19:00',range=dict(lo=45,hi=62),lessons={'0':dict(passed=1766400000000,score=3)},takes=[dict(d='2026-12-23',x='hold',s=71)],log=[dict(d='2026-12-22',p=20,why='lesson'),dict(d='2026-12-23',p=5,why='take'),dict(d='2026-12-23',p=15,why='best')],best=dict(hold=71),alarm='19:00',rub=2)
     a=phone("if(!localStorage.getItem('musicmentor.v1'))localStorage.setItem('musicmentor.v1',JSON.stringify(%s));"%json.dumps(old))
-    ok('version 1.4 progress carried over',a.evaluate("[allPts(),cur(),S.takes.length,S.best.hold,S.name,S.alarm].join()")=='40,51,1,71,Joshua,19:00',a.evaluate("JSON.stringify(S)"))
+    ok('version 1.4 progress carried over',a.evaluate("[allPts(),cur(),S.takes.length,S.best.hold,S.name,S.alarm].join()")=='40,1,1,71,Joshua,19:00',a.evaluate("JSON.stringify(S)"))
     c3=a.evaluate("makeCode()"); ok('progress code round trip',a.evaluate("c=>{const n=readCode(c);return State.stats(n,day()).total+','+n.takes.length+','+n.best.hold}",c3)=='40,1,71')
     a.evaluate("go('settings')"); sh(a,'settings'); a.click('.set:has-text("Save online")'); sh(a,'email'); a.fill('#em','nope'); a.click('#sd'); ok('bad email caught',a.inner_text('#toast').startswith('Check the email'))
     a.fill('#em','Josh@Example.com'); a.click('#sd'); a.wait_for_selector('#cc'); sh(a,'code')
@@ -33,7 +33,7 @@ try:
     a.evaluate("go('remind')"); sh(a,'remind_off'); a.click('#on'); a.wait_for_selector('#ts'); sh(a,'remind_on'); a.click('#ts'); a.wait_for_function("document.querySelector('#toast').textContent.startsWith('Sent')"); k=peek(); ok('phone registered and test sent',len(k['phones'])==2 and k['pushes']==1,k['phones'])
     a.evaluate("go('settings')"); a.fill('#st','18:30'); a.wait_for_timeout(2200); ok('new time reaches the backend',peek()['singers'][1][8]=='18:30',peek()['singers'][1][8]); sh(a,'settings_on'); a.evaluate("go('alarm')"); sh(a,'alarm')
     # second phone, nothing on it
-    z=phone(); sh(z,'welcome'); z.click('text=I already have an account'); sh(z,'back_in'); z.fill('#em','josh@example.com'); z.click('#sd'); z.wait_for_selector('#cc'); z.fill('#cc',code()); z.wait_for_selector('#now'); ok('new phone gets everything',z.evaluate("[allPts(),cur(),S.best.hold,S.name,S.time,S.face].join()")=='40,51,71,Joshua,18:30,david',z.evaluate("JSON.stringify(S)"))
+    z=phone(); sh(z,'welcome'); z.click('text=I already have an account'); sh(z,'back_in'); z.fill('#em','josh@example.com'); z.click('#sd'); z.wait_for_selector('#cc'); z.fill('#cc',code()); z.wait_for_selector('#now'); ok('new phone gets everything',z.evaluate("[allPts(),cur(),S.best.hold,S.name,S.time,S.face].join()")=='40,1,71,Joshua,18:30,david',z.evaluate("JSON.stringify(S)"))
     z.evaluate("earn(5)"); a.evaluate("earn(15)"); z.evaluate("sync()"); z.wait_for_timeout(500); a.evaluate("sync()"); a.wait_for_timeout(500); z.evaluate("sync()"); z.wait_for_timeout(500)
     ok('points from both phones add up on both',a.evaluate("allPts()")==60 and z.evaluate("allPts()")==60,(a.evaluate("allPts()"),z.evaluate("allPts()")))
     # clock gone wrong
@@ -46,7 +46,7 @@ try:
     n=b.new_context(viewport={'width':414,'height':896},permissions=['notifications']); q=n.new_page(); q.add_init_script("window.MM_API='http://localhost:8140/api'"); q.goto(U); q.evaluate("async()=>{S.name='Joshua';const y=State.shift(day(),-1);S.pts={x:{[y]:5,[State.shift(y,-1)]:5,[State.shift(y,-2)]:5}};save();await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}"); q.wait_for_timeout(600)
     d=n.new_cdp_session(q); vers=[]; d.on('ServiceWorker.workerRegistrationUpdated',lambda e:vers.extend(e['registrations'])); d.send('ServiceWorker.enable'); q.wait_for_timeout(300)
     d.send('ServiceWorker.deliverPushMessage',dict(origin=U.rstrip('/'),registrationId=vers[0]['registrationId'],data='')); q.wait_for_timeout(700)
-    got=q.evaluate("async()=>(await (await navigator.serviceWorker.ready).getNotifications()).map(n=>n.title+' | '+n.body)"); ok('reminder wording: '+str(got),got==['Keep your 3-day streak, Joshua | Lesson 1 is waiting. Then sing for 1 minute.'],got)
+    got=q.evaluate("async()=>(await (await navigator.serviceWorker.ready).getNotifications()).map(n=>n.title+' | '+n.body)"); ok('reminder wording: '+str(got),got==['Keep your 3-day streak, Joshua | What is a note? is waiting. Then sing for 1 minute.'],got)
     # sign out and erase
     z.evaluate("go('account')"); z.click('#so'); z.wait_for_function("screen==='settings'"); ok('sign out keeps progress on the phone',z.evaluate("acct===null&&allPts()")==65)
     a.evaluate("go('delete')"); a.click('#d2'); a.wait_for_function("screen==='settings'"); k=peek(); ok('erase removes the online copy, phone keeps its own',len(k['singers'])==1 and len(k['phones'])==1 and a.evaluate("acct===null&&allPts()")>=60)

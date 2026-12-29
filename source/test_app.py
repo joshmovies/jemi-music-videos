@@ -2,14 +2,14 @@ import subprocess, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from PIL import Image
-R = Path('/home/claude'); OUT = R / 'shots'; OUT.mkdir(exist_ok=True)
+R = Path(__file__).parent.parent; OUT = Path('/home/claude/shots'); OUT.mkdir(exist_ok=True)
 # fake microphone: one steady C#4, 60 seconds
 subprocess.run(['node', '-e', '''
-const V=require("/home/claude/app/voice.js"),fs=require("fs"),SR=48000,len=60,a=new Int16Array(SR*len);let ph=0;
+const V=require("%s/voice.js"),fs=require("fs"),SR=48000,len=60,a=new Int16Array(SR*len);let ph=0;
 for(let i=0;i<a.length;i++){ph+=2*Math.PI*V.hz(61)/SR;a[i]=5000*(Math.sin(ph)+.6*Math.sin(2*ph)+.4*Math.sin(3*ph))}
 const b=Buffer.alloc(44+a.length*2);b.write("RIFF",0);b.writeUInt32LE(36+a.length*2,4);b.write("WAVEfmt ",8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(SR,24);b.writeUInt32LE(SR*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write("data",36);b.writeUInt32LE(a.length*2,40);Buffer.from(a.buffer).copy(b,44);
-fs.writeFileSync("/home/claude/mic.wav",b)'''], check=True)
-srv = subprocess.Popen(['python3', '-m', 'http.server', '8123', '-d', str(R / 'app')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+fs.writeFileSync("/home/claude/mic.wav",b)'''.replace('%s', str(R))], check=True)
+srv = subprocess.Popen(['node', str(R / 'source/serve_test.js'), '8123'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 errs, shots = [], []
 try:
     with sync_playwright() as p:
@@ -48,7 +48,7 @@ try:
             go(k); pg.click('.back'); assert pg.evaluate('screen')=='settings', k
         print('back returns to settings from all 5 pages')
         go('backup'); sh('backup'); pg.evaluate("S=fresh();localStorage.clear();go('restore')"); pg.fill('#cd','MM1.broken'); pg.click('#rs'); print('bad code refused:', pg.evaluate("screen=='restore'")); pg.fill('#cd',old); pg.click('#rs'); sh('restored'); print('code length',len(old),'| same after restore:', before==pg.evaluate('[allPts(),cur(),S.takes.length,S.best.hold].join()'))
-        print('no file made by reminder:', 'text/calendar' not in open('/home/claude/app/app.js').read())
+        print('no file made by reminder:', 'text/calendar' not in open(str(R/'app.js')).read())
         pg.reload(); print('kept after reload:', pg.evaluate('S.name'), pg.evaluate('cur()'))
         pg.set_viewport_size({'width': 375, 'height': 667}); go('today'); sh('today_small'); go('welcome'); sh('welcome_small')
         b.close()

@@ -3,7 +3,8 @@ import subprocess,time,json,sys
 sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
 from drive import *
 srv=subprocess.Popen(['node',str(R/'source/serve_test.js'),'8191']); time.sleep(1); U='http://localhost:8191/'
-ms=int(time.time()*1000); D=864e5; P=lambda ks,d=5:{str(k):dict(passed=int(ms-d*D),score=3) for k in ks}
+ms=int(time.time()*1000); D=864e5; LATE=max(0,(ms-1798156800000)/864e5)   # days since 25 December 2026, when the promise to older singers ended
+P=lambda ks,d=5:{str(k):dict(passed=int(ms-d*D),score=3) for k in ks}
 try:
   with sync_playwright() as p:
     b=p.chromium.launch()
@@ -23,9 +24,9 @@ try:
     # nobody loses a lesson: walk the old order and compare what was open before with what is open now
     OLD={1:[0,51,1,52,2,53,3,4,54,5,6,7,55,8,9,10,11,12,13,14,15],2:[101,102,103,113,104,109,105,106,114,107,110,108,111,112],3:[201,202,203,209,204,205,211,206,210,207,212,208]}; lost=[]
     for lv,o in OLD.items():
-        base={**P(sum([OLD[q] for q in range(1,lv)],[])),**{str(900+q):dict(passed=int(ms-5*D),score=2) for q in range(1,lv)}}
+        base={**P(sum([OLD[q] for q in range(1,lv)],[])),**{str(900+q):dict(passed=int(ms-(5+LATE)*D),score=2) for q in range(1,lv)}}
         for i in range(len(o)+1):
-            r=g.evaluate("([l,o])=>{S.lessons=l;S.time='00:01';return [level(),o.filter(k=>!isOpen(k)),cur()===undefined||isOpen(cur())]}",[{**base,**P(o[:i],2)},o[:i+1]])
+            r=g.evaluate("([l,o])=>{S.lessons=l;S.time='00:01';return [level(),o.filter(k=>!isOpen(k)),cur()===undefined||isOpen(cur())]}",[{**base,**P(o[:i],2+LATE)},o[:i+1]])
             if r[0]!=lv or r[1] or not r[2]: lost.append((lv,i,r))
     ok('nothing that was open has closed, at every point of every level',not lost,lost[:6])
     # the levels of 26 December: whatever version 4.1 had open is still open, in every section, however far the singer was
@@ -35,7 +36,7 @@ try:
         for z,m in V41.items():
             for i in range(len(m[lv])+1):
                 want=m[lv][:i+1]+[y[lv][0] for y in V41.values()]
-                r=g.evaluate("([l,w])=>{S.lessons=l;S.time='00:01';return [level(),w.filter(k=>!isOpen(k)),cur()===undefined||lvl(cur())===level()]}",[{**P(old),**P(m[lv][:i],2),**{str(900+q):dict(passed=int(ms-5*D),score=2) for q in range(1,lv)}},want])
+                r=g.evaluate("([l,w])=>{S.lessons=l;S.time='00:01';return [level(),w.filter(k=>!isOpen(k)),cur()===undefined||lvl(cur())===level()]}",[{**P(old),**P(m[lv][:i],2+LATE),**{str(900+q):dict(passed=int(ms-(5+LATE)*D),score=2) for q in range(1,lv)}},want])
                 if r[0]!=lv or r[1] or not r[2]: gone.append((lv,z,i,r))
     ok('nothing open in 4.1 has closed',not gone,gone[:8])
     s=phone({**P([0,1,2,51])},w=320,h=568); go(s,'learn'); sh(s,'small_learn'); go(s,'learn/singing'); sh(s,'small_singing')

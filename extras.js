@@ -93,14 +93,14 @@ const CHAT = {};
 const MoreScreens = {
   /* ---- check-up ---- */
   checkup() {
-    const c = CK(), at = c.step || 0, keep = o => { disk.set('.ck', { ...CK(), ...o }); }, nQ = Check.Q.length; if (c.done) return go('report');
+    const c = CK(), at = c.step || 0, keep = o => { disk.set('.ck', { ...CK(), ...o }); }, QL = Check.Q.filter(q => !(c.skip || []).includes(q.id)), nQ = QL.length; if (c.done) return go('report');
     if (!S.name) return go('welcome');
     if (!at) {
       show(`${back('today')}<div class="row between"><div class="grow"><h1 style="font-size:38px">Vocal check-up</h1><p class="say">Let's find the real problem.</p></div><img src="art/av_chioma.webp" alt="" style="width:88px"></div><div class="stack" style="margin:20px 0;gap:10px"><p class="li">${nQ} quick questions about your singing.</p><p class="li">3 short exercises. You can hear each one before you sing it.</p><p class="li">A camera check of how you stand and breathe. You can skip it.</p><p class="li">Then a report, and a free 14-day plan for the first thing to fix.</p><p class="li">On day 14 you do it again and compare.</p></div><p class="sm mute">It takes about 5 minutes in a quiet place. Everything is worked out on your phone, and your answers stay on it. If you are signed in, the result is saved with your progress.</p><button class="btn" id="go1" style="margin-top:18px">Start ${ARROW}</button>`, { bare: true });
-      return on('#go1', () => { disk.set('.ck', { step: 1, ans: {}, sung: {}, cam: null }); go('checkup'); });
+      return on('#go1', () => { const qa = disk.get('.qa'), a = qa && qa.t > Date.now() - 30 * 864e5 && qa.a; /* answered on the opening page: not asked twice */ disk.set('.ck', { step: 1, ans: a ? { ...a } : {}, skip: a ? Object.keys(a) : [], sung: {}, cam: null }); go('checkup'); });
     }
     if (at <= nQ) {
-      const q = Check.Q[at - 1], had = c.ans[q.id], pick = new Set([].concat(had || []));
+      const q = QL[at - 1], had = c.ans[q.id], pick = new Set([].concat(had || []));
       show(`${back('today')}<div class="bar" role="img" aria-label="Question ${at} of ${nQ}"><i style="width:${at / nQ * 100}%"></i></div><p class="hand mute" style="font-size:20px;margin:16px 0 4px">Question ${at} of ${nQ}</p><h1 style="font-size:31px;line-height:1.12;margin-bottom:${q.note ? 6 : 20}px">${esc(q.q)}</h1>${q.note ? `<p class="mute" style="margin-bottom:16px">${q.note}</p>` : ''}<div class="stack" style="gap:10px">${q.a.map(([k, t]) => `<button class="opt" data-a="${k}" ${q.many ? `aria-pressed="${pick.has(k)}"` : ''}>${esc(t)}</button>`).join('')}</div>${q.many ? `<button class="btn" id="nx" style="margin-top:16px" ${pick.size ? '' : 'disabled'}>Next ${ARROW}</button>` : ''}${at > 1 ? '<button class="link" id="pv">Go back one question</button>' : ''}`, { bare: true });
       const next = v => { keep({ ans: { ...c.ans, [q.id]: v }, step: at + 1 }); go('checkup'); };
       view.querySelectorAll('[data-a]').forEach(b => on(b, () => { const k = b.dataset.a; if (!q.many) return next(k); if (k === 'none') pick.clear(); else pick.delete('none'); pick.has(k) ? pick.delete(k) : pick.add(k); view.querySelectorAll('[data-a]').forEach(x => x.setAttribute('aria-pressed', pick.has(x.dataset.a))); $('#nx').disabled = !pick.size; }));

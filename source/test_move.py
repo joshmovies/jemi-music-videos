@@ -1,8 +1,8 @@
 import subprocess,time,json
 from playwright.sync_api import sync_playwright
 from PIL import Image
-A='/home/claude/app'
-s1=subprocess.Popen(['python3','-m','http.server','8131','-d',A],stdout=-3,stderr=-3);s2=subprocess.Popen(['python3','-m','http.server','8132','-d',A],stdout=-3,stderr=-3);time.sleep(1)
+A=str(__import__('pathlib').Path(__file__).parent.parent)
+s1=subprocess.Popen(['node',A+'/source/serve_test.js','8131'],stdout=-3,stderr=-3);s2=subprocess.Popen(['node',A+'/source/serve_test.js','8132'],stdout=-3,stderr=-3);time.sleep(1)
 UA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15'
 Q="[S.name,S.face,allPts(),cur(),S.takes.length,JSON.stringify(S.best),streak(),JSON.stringify(S.range)].join('|')"
 errs=[];ims=[]
