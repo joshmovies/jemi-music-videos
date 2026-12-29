@@ -87,3 +87,6 @@ ONNX Runtime Web 1.31.1: MIT License, Copyright (c) Microsoft Corporation
 
 voice.onnx: the vocals model of Spleeter 2 stems (https://github.com/deezer/spleeter), ONNX export by the sherpa-onnx project (huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16).
 MIT License. Copyright (c) 2019-present, Deezer SA. The permission notice above applies.
+
+basic-pitch.js, basic-pitch/: @spotify/basic-pitch 1.0.1 (https://github.com/spotify/basic-pitch-ts), Apache License 2.0, with TensorFlow.js 3 (Apache License 2.0) and @tonejs/midi (MIT).
+gradio.js: @gradio/client (https://github.com/gradio-app/gradio), ISC.

@@ -95,6 +95,6 @@ const Scribe = (() => {
     const o = [[]]; l.forEach((n, i) => { const pv = l[i - 1], c = o[o.length - 1]; if (pv && c.length && (n.at - pv.at - pv.len > .4 || (c.length > 5 && n.at - pv.at - pv.len > .22) || c.length > 15)) o.push([]); o[o.length - 1].push(n); }); return o.filter(x => x.length);
   }
   const run = async (chs, sr, tick) => { const x = mono(chs, sr), t = await track(x, tick); return notes(t); };
-  return { SR, HOP, mono, track, clean, name, retune, notes, lines, run };
+  return { SR, HOP, mono, track, clean, home, name, retune, notes, lines, run };
 })();
 if (typeof module !== 'undefined') module.exports = Scribe;
