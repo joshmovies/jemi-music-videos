@@ -26,7 +26,7 @@ try:
     for w,h in ((320,568),(375,667),(414,760),(414,896),(820,1180)):
       q=page(w,h,url='#guide'); f="(()=>{const a=document.querySelector('.gd-in').getBoundingClientRect(),g=document.querySelector('.gd-go').getBoundingClientRect(),v=document.querySelector('.gd video').getBoundingClientRect(),x=document.querySelector('.gd-x').getBoundingClientRect();return a.left>=0&&a.right<=innerWidth&&g.bottom<=innerHeight&&x.top>=0&&v.bottom<=g.top&&v.right<=a.right})()"
       a=q.evaluate(f); q.evaluate("document.querySelector('.gd').classList.add('on')"); q.wait_for_timeout(100); ok(f'fits {w}x{h}',a and q.evaluate(f),(a,q.evaluate(f))); print('     video',q.evaluate("(()=>{const v=document.querySelector('.gd video').getBoundingClientRect();return [Math.round(v.width),Math.round(v.height)]})()"))
-    q=page(url='#guide',init='',); q.route('**/guide-1.mp4',lambda r:r.abort()); q.tap('.gd-p'); q.wait_for_timeout(600); ok('no data: it says so',q.locator('.gd-e').is_visible())
+    q=page(url='#guide',init='',); q.route('**/guide-2.mp4',lambda r:r.abort()); q.tap('.gd-p'); q.wait_for_timeout(600); ok('no data: it says so',q.locator('.gd-e').is_visible())
     ok('no errors',not errs,errs); b.close()
 finally: srv.kill()
 print('all passed' if not bad else 'FAILED: '+', '.join(bad)); sys.exit(bool(bad))

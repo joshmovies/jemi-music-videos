@@ -1,9 +1,10 @@
 /* "Watch this first": the pop-up that covers the app the moment it opens, with an 80-second video that shows how to use it.
    Joshua (25 Dec 2026): it must interrupt everybody, straight away. So it opens for every singer, new or not, each time the app opens, until they have watched it to the end.
+   Since 4.4 the opening page (mylist.js) comes before it, as he asked on 27 Dec 2026: a new singer first says how they want to learn, then the video plays.
    Closing it early does not count. After that it stays in Settings, under Help. It keeps off 2 pages only: typing a sign-in code, and coming back from paying. ON = false switches it off.
    The video is made by guide.py in ai-sales-video-kit (lessons/GUIDE); a changed video needs a new name, because phones keep the old one */
 const Guide = (() => {
-  const ON = true, KEY1 = '.guide', V = 'video/guide-1';
+  const ON = true, KEY1 = '.guide', V = 'video/guide-2';
   let box = null, last = null, seen = false;
   const on1 = () => ON || location.hash === '#guide';
   function close(to) {
