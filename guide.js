@@ -1,16 +1,17 @@
 /* "Watch this first": the pop-up that covers the app the moment it opens, with an 80-second video that shows how to use it.
    Joshua (25 Dec 2026): it must interrupt everybody, straight away. So it opens for every singer, new or not, each time the app opens, until they have watched it to the end.
    Since 4.4 the opening page (mylist.js) comes before it, as he asked on 27 Dec 2026: a new singer first says how they want to learn, then the video plays.
-   Closing it early does not count. After that it stays in Settings, under Help. It keeps off 2 pages only: typing a sign-in code, and coming back from paying. ON = false switches it off.
+   Closing it early does not count. After that it stays in Settings, under Help.
+   Since 5.0 (Joshua, 30 December 2026) it pops up ONCE, after the opening page and the list, not over them and not every time the app opens. Until it has been watched to the end, Today shows a small card for it (card()). It keeps off 2 pages only: typing a sign-in code, and coming back from paying. ON = false switches it off.
    The video is made by guide.py in ai-sales-video-kit (lessons/GUIDE); a changed video needs a new name, because phones keep the old one */
 const Guide = (() => {
-  const ON = true, KEY1 = '.guide', V = 'video/guide-2';
+  const ON = true, KEY1 = '.guide', KEY2 = '.guide1', V = 'video/guide-2';   /* KEY1: watched to the end. KEY2: it has popped up once */
   let box = null, last = null, seen = false;
   const on1 = () => ON || location.hash === '#guide';
   function close(to) {
     if (!box) return; const v = box.querySelector('video'); v.pause(); v.removeAttribute('src'); v.load(); box.remove(); box = null; document.getElementById('app').inert = false;
     if (seen) disk.set(KEY1, 1); if (location.hash === '#guide') history.replaceState(null, '', location.pathname);
-    if (to) go(to); else if (last && last.isConnected) last.focus();
+    if (to) go(to); else if (!seen && screen === 'today') go('today');   /* so its card shows */ else if (last && last.isConnected) last.focus();
   }
   function open() {
     if (box) return; seen = false; last = document.activeElement;
@@ -33,8 +34,9 @@ const Guide = (() => {
     box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); box.querySelector('#gdh').focus({ preventScroll: true });
   }
   /* called once, when the app opens */
-  const start = () => { if (location.hash === '#guide' || (ON && !disk.get(KEY1))) open(); };
+  const start = () => { if (location.hash === '#guide' || (ON && !disk.get(KEY1) && !disk.get(KEY2))) { disk.set(KEY2, 1); open(); } };
+  const card = () => ON && !disk.get(KEY1) && disk.get(KEY2) ? `<button class="box card row" data-guide style="width:100%;text-align:left"><span style="width:44px;height:44px;border-radius:50%;background:var(--orange);color:#fff;display:grid;place-items:center;flex-shrink:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></span><span class="grow"><b>Watch the 80-second tour</b><br><span class="sm mute">How to use MusicMentor, from Joshua</span></span></button>` : '';
   document.addEventListener('click', e => { if (e.target.closest('[data-guide]')) open(); });
   addEventListener('hashchange', () => { if (location.hash === '#guide') open(); });
-  return { open, start, get shown() { return on1(); } };
+  return { open, start, card, get shown() { return on1(); } };
 })();

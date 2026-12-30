@@ -126,7 +126,13 @@ const Voice = (() => {
     { id: 'domseven', lv: 3, title: 'Soh te ray fah', sub: 'The dominant 7th, then home', bpm: 66, notes: [[-5, 1], [-1, 1], [2, 1], [5, 2], [4, 1], [0, 3]], tip: 'Fah falls to me. Feel it pull.' },
     { id: 'chrom', lv: 3, title: 'Semitone climb', sub: 'Doh de ray re me and back', bpm: 66, notes: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [3, 1], [2, 1], [1, 1], [0, 3]], tip: 'The steps are smaller than you think.' },
     { id: 'offbeat', lv: 3, title: 'Off the beat', sub: 'Notes that land on the "and"', bpm: 72, notes: [[0, .5], [4, 1], [7, 1], [4, .5], [5, .5], [4, 1], [2, .5], [0, 3]], tip: 'Tap the beat with your foot. Do not rush.' },
-    { id: 'run', lv: 3, title: 'The run, at speed', sub: 'Doh ray me soh lah, fast', bpm: 92, notes: [[0, .5], [2, .5], [4, .5], [7, .5], [9, .5], [7, .5], [4, .5], [2, .5], [0, 3]], tip: 'Stay light and make every note clear.' }
+    { id: 'run', lv: 3, title: 'The run, at speed', sub: 'Doh ray me soh lah, fast', bpm: 92, notes: [[0, .5], [2, .5], [4, .5], [7, .5], [9, .5], [7, .5], [4, .5], [2, .5], [0, 3]], tip: 'Stay light and make every note clear.' },
+    /* 5.0: more runs and riffs (Joshua, 25 December 2026). noap: kept out of the appraisals, so a level is not harder than it was when the singers began it */
+    { id: 'turn', lv: 1, noap: 1, title: 'A little turn', sub: 'Doh ray doh te doh', bpm: 72, notes: [[0, 1], [2, .5], [0, .5], [-1, .5], [0, 2.5]], tip: 'The turn is quick but every note must still be heard. Te sits close under doh.' },
+    { id: 'rundown', lv: 2, noap: 1, title: 'Run down from soh', sub: 'Soh fah me ray doh', bpm: 80, notes: [[7, .5], [5, .5], [4, .5], [2, .5], [0, 2.5]], tip: 'Land each note before you leave it. Fah to me is a small step.' },
+    { id: 'minorrun', lv: 2, noap: 1, title: 'The minor run', sub: 'Lah doh ray me soh, up and back', bpm: 76, notes: [[-3, .5], [0, .5], [2, .5], [4, .5], [7, 1], [4, .5], [2, .5], [0, .5], [-3, 2.5]], tip: 'This is the scale most riffs live on. Keep lah dark and steady at the bottom.' },
+    { id: 'riff', lv: 3, noap: 1, title: 'The gospel riff', sub: 'Soh fah me ray doh lah, doh', bpm: 96, notes: [[7, .5], [5, .5], [4, .5], [2, .5], [0, .5], [-3, .5], [0, 2.5]], tip: 'Light and quick. Give each note a tiny push of breath so it does not smear.' },
+    { id: 'longrun', lv: 3, noap: 1, title: '8 notes down', sub: "Doh' te lah soh fah me ray doh", bpm: 100, notes: [[12, .5], [11, .5], [9, .5], [7, .5], [5, .5], [4, .5], [2, .5], [0, 2.5]], tip: 'Start the top doh light, not loud, so you have room to come down cleanly.' }
   ];
   /* Advanced was 25 until version 3.0. Trained singers sit about 20 to 40 cents off on average (Watts 2003; Larrouy-Maestri 2013) and expert listeners still accept 20 to 25 (Vurma and Ross 2006),
      so at 25 a singer who averages 30 failed about 4 times in 10. source/test_limit.js shows it */

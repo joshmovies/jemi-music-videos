@@ -1,4 +1,4 @@
-# the opening page, the 8 questions, the list, and "next time" / "last time" for both kinds of singer. Pictures go to shots/
+# the opening page, the voice moment, the 6 questions, the list, and "next time" / "last time" for both kinds of singer. Pictures go to shots/
 import subprocess,time,json,sys,os,itertools,random
 sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
 from drive import *
@@ -18,13 +18,14 @@ try:
     g=phone(); ok('a new singer types a name first',g.evaluate("screen")=='welcome' and g.locator('.gd').count()==0); go(g,'setup'); g.fill('#nm','Ada'); g.click('#ok'); g.wait_for_timeout(300)
     ok('then the opening page, before anything else',g.evaluate("screen")=='choose' and 'How do you want to learn?' in txt(g) and g.locator('.gd').count()==0); sh(g,'1choose')
     g.reload(); g.wait_for_timeout(400); ok('closing the app does not skip it',g.evaluate("screen")=='choose')
-    g.click('#c1'); ok('the first question is about her trouble','What troubles you when you sing?' in txt(g)); sh(g,'2question')
-    g.click('text=I go off-key'); g.click('text=I run out of breath'); g.click('#nx'); g.click('text=To sing higher with control'); g.click('#nx'); g.reload(); g.wait_for_timeout(400); ok('it remembers where she stopped',True); go(g,'questions'); ok('question 3','Question 3 of 8' in txt(g))
-    for a in ['In a choir or group','1 to 3 years','A little','Tired, but it recovers','Never','It gets a little worse']: g.click('text='+a); g.wait_for_timeout(80)
-    ok('her list, with her name','Ada, here are your lessons.' in txt(g),txt(g)); l=g.evaluate("MyList.order()"); print('   ',g.evaluate("MyList.order().map(k=>LEVELS[lvl(k)].name[0]+' '+MyList.title(k))")); ok('the demo video comes after the list',g.locator('.gd').count()==1); g.click('.gd-x'); sh(g,'3list')
+    g.click('#c1'); ok('a new singer sings first, before any question',g.evaluate("screen")=='hello' and 'let me hear you' in txt(g)); sh(g,'1hello'); g.click('#sk'); g.wait_for_timeout(200)
+    ok('the first question is about her trouble','What troubles you when you sing?' in txt(g)); sh(g,'2question')
+    g.click('text=I go off-key'); g.click('text=I run out of breath'); g.click('#nx'); g.click('text=To sing higher with control'); g.click('#nx'); g.reload(); g.wait_for_timeout(400); ok('it remembers where she stopped',True); go(g,'questions'); ok('question 3','Question 3 of 6' in txt(g))
+    for a in ['A little','Tired, but it recovers','Never','It gets a little worse']: g.click('text='+a); g.wait_for_timeout(80)
+    ok('her list, with her name','Ada, here are your lessons.' in txt(g),txt(g)); l=g.evaluate("MyList.order()"); print('   ',g.evaluate("MyList.order().map(k=>LEVELS[lvl(k)].name[0]+' '+MyList.title(k))")); ok('no pop-up over the list',g.locator('.gd').count()==0); sh(g,'3list')
     ok('both troubles are on it',52 in l and 51 in l and 111 in l and 8 in l); ok('the first one is open',g.evaluate("isOpen(MyList.next())")); ok('the harder ones wait','opens after the Beginner appraisal' in txt(g)); ok('hidden singing videos stay out',all(k<600 for k in l))
     g.locator('.path .btn').click(); ok('it starts her first lesson',g.evaluate("screen")=='lesson')
-    go(g,'today'); ok('Today follows the list','Your list, 0 of' in txt(g)); sh(g,'4today'); go(g,'learn'); ok('Learn still has every section','Your list' in txt(g) and g.locator('#secs > *').count()==5); sh(g,'5learn')
+    go(g,'today'); g.wait_for_timeout(300); ok('the demo video pops up once, on Today after the list',g.locator('.gd').count()==1); g.click('.gd-x'); ok('Today follows the list','Your list, 0 of' in txt(g)); sh(g,'4today'); go(g,'learn'); ok('Learn still has every section','Your list' in txt(g) and g.locator('#secs > *').count()==5); sh(g,'5learn')
     # 1 lesson a day, in her order
     f=l[0]; g.evaluate("k=>{S.lessons[k]={passed:Date.now(),score:3};S.time='23:59';save()}",f); ok('the next one waits until tomorrow',g.evaluate("MyList.next()")==l[1]); g.evaluate("k=>{S.lessons[k].passed=Date.now()-3*864e5;S.time='00:01';save()}",f); ok('and opens the day after',g.evaluate("isOpen(MyList.next())"))
     # videos on a list: 9 (the major scale) without lesson 8
@@ -65,7 +66,7 @@ try:
     j=phone(dict(path=None),extra="localStorage.setItem('musicmentor.v1.singpre','1');localStorage.setItem('musicmentor.v1.guide','1');"); l=j.evaluate("MyList.build({trouble:['key','breath'],want:['stage'],solfa:'some',after:'fine',days:'never',watch:'same'})"); j.evaluate("l=>MyList.choose('list',l)",l); j.reload(); j.wait_for_timeout(500); print('   ',j.evaluate("MyList.order().map(k=>LEVELS[lvl(k)].name[0]+(k>600?'v ':' ')+MyList.title(k))")); vs=[k for k in l if k>600]; ok('singing videos join in',len(vs)>2); go(j,'mylist'); sh(j,'8videos'); [j.evaluate("k=>{S.lessons[k]={passed:Date.now()-5*864e5,score:3}}",k) for k in l[:l.index(vs[0])]]; j.evaluate("[0,1,2,3].forEach(k=>{S.lessons[k]={passed:Date.now()-9*864e5,score:3}});S.takes=[];disk.set('.warm',day());save()"); go(j,'today'); ok('Today names the video','Singing video, Beginner lesson' in txt(j),txt(j)); go(j,'lesson/%d'%vs[0]); ok('it opens in its own page with her next lesson',j.evaluate("screen")=='singles' and j.locator('#mynext').count()==1); sh(j,'9video')
     j.evaluate("disk.set('.singpre',null)"); j.reload(); j.wait_for_timeout(500); ok('and step out when hidden',j.evaluate("MyList.order().every(k=>k<600)&&screen==='today'"))
     # the check-up does not ask the same things twice
-    g.evaluate("disk.set('.ck',null);go('checkup')"); g.click('#go1'); ok('the check-up asks only what is new','Question 1 of 1' in txt(g),txt(g))
+    g.evaluate("disk.set('.ck',null);go('checkup')"); g.click('#go1'); ok('the check-up asks only what is new (since 5.0 also where she sings and for how long)','Question 1 of 3' in txt(g) and 'Where do you sing most?' in txt(g),txt(g))
     s=phone({},320,568); sh(s,'small_choose'); s.click('#c1'); sh(s,'small_q')
 finally: srv.kill()
 ok('no page errors',not errs,errs); print('FAILED' if bad else 'ALL GOOD',bad); sys.exit(bool(bad))

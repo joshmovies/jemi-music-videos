@@ -104,3 +104,17 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center}nav .s
 .gd.on{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 6px)}.gd.on .gd-in{padding:4px 10px 10px}.gd.on .gd-s{display:none}.gd.on h2{font-size:22px}.gd.on .gd-v video{height:min(calc(100vh - 150px),calc((100vw - 26px)*16/9));height:min(calc(100dvh - 150px),calc((100vw - 26px)*16/9));max-height:820px}
 .nl{display:flex;flex-wrap:wrap;gap:5px;padding:8px 0;border-bottom:1.5px dashed #CDBFA5}.nt{min-width:46px;min-height:50px;padding:5px 8px!important;border:2px solid var(--ink)!important;border-radius:var(--rough);background:var(--card)!important;text-align:center!important;display:flex;flex-direction:column;align-items:center;justify-content:center}.nt b{font:800 18px/1.1 var(--serif);white-space:nowrap}.nt b i{font-style:normal;margin-left:4px}.nt span{font-size:12px;line-height:1.2;color:var(--mute)}.nt.on{background:var(--sun)!important}.nt[aria-pressed=true]{background:var(--mint)!important}
 .kb{width:48px;height:46px;border-radius:var(--blob);background:var(--ink)!important;color:var(--cream)!important;font:400 28px/1 var(--hand)!important;text-align:center!important}.edit{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:480px;margin:0 auto;background:var(--paper);border-top:2.5px solid var(--ink);padding:8px 22px calc(env(safe-area-inset-bottom) + 14px)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pair .btn{font-size:min(21px,5.2vw)!important;padding:8px 6px!important}.four{display:grid;grid-template-columns:1fr 1fr;gap:8px}.four .btn{min-height:46px;font-size:20px!important}
+/* 5.0: the Voice lab and the little celebrations */
+.burst{position:fixed;left:50%;top:42%;width:0;height:0;pointer-events:none;z-index:60}
+.burst i{position:absolute;width:12px;height:20px;border-radius:6px 9px 5px 8px;animation:spark .9s cubic-bezier(.2,.8,.3,1) forwards;transform:rotate(var(--r))}
+@keyframes spark{0%{transform:translate(0,0) rotate(var(--r)) scale(.4);opacity:1}80%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1);opacity:0}}
+.bub{width:120px;height:120px;border-radius:var(--blob);background:var(--mint);display:grid;place-items:center;transform:scale(.4);transition:transform .25s ease}
+.bub.on{background:var(--sun)}.bub b{font:400 34px/1 var(--hand)}
+.vw{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:8px}
+.vw div{border:2px solid var(--ink);border-radius:var(--rough);padding:12px 4px;text-align:center;background:var(--card);transition:background .15s,transform .15s}
+.vw div b{display:block;font:400 26px/1 var(--hand)}.vw div .sm{display:block;margin-top:4px;font-size:11px;color:var(--mute)}
+.vw div.on{background:var(--sun);transform:scale(1.06)}.vw.done div.ok{background:var(--mint)}.vw.done div.no{background:var(--pink)}
+.breath{position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;margin:-23% 0 0 -23%;border:5px solid var(--sun);border-radius:50%;transition:transform .12s linear;pointer-events:none}
+.flame{display:inline-block;transform-origin:50% 90%;animation:flick 1.6s ease-in-out infinite}
+@keyframes flick{0%,100%{transform:rotate(-3deg) scale(1)}50%{transform:rotate(3deg) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.flame,.bub,.vw div{animation:none;transition:none}}
