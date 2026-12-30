@@ -12,7 +12,7 @@ const Lab = (() => {
     { id: 'mysong', t: 'Your song, note by note', s: 'Against its real tune', k: 'runs' },
     { id: 'siren', t: 'Your break', s: 'From chest voice to head voice', k: 'tone', beta: 1 },
     { id: 'vowels', t: 'Vowels', s: 'Ah, eh, ee, oh, oo', k: 'tone', beta: 1 },
-    { id: 'diction', t: 'Diction', s: 'Crisp consonants, even syllables', k: 'tone', beta: 1 },
+    { id: 'diction', t: 'Diction', s: '12 drills for clear words, Beginner to Advanced', k: 'tone', beta: 1 },
     { id: 'perform', t: 'Your performance video', s: 'How you stand and carry the song', k: 'show', beta: 1 },
     { id: 'side', t: 'Breathing, from the side', s: 'Belly, ribs and shoulders', k: 'show', beta: 1 }];
   const GROUPS = { dyn: 'Loudness and starts', runs: 'Runs and songs', tone: 'Tone and words', show: 'On camera' };
@@ -85,7 +85,37 @@ const Lab = (() => {
   /* a canvas with the voice's line and a guide behind it */
   function canvas(h = 200) { return `<div class="box card" style="padding:10px"><canvas id="lc" height="${h}"></canvas></div>`; }
 
-  return { LIST, GROUPS, name, isBeta, record, pcm, fromPts, noteFor, hearNote, busy, stopBtn, report, toneBox, listenBtn, wireListen, canvas };
+  /* the diction drills (LabScreens.diction). lv 1 Beginner, 2 Intermediate, 3 Advanced. w: what lights up on each beat; syl: a sung line, 1 syllable a beat. mode: how it is checked */
+  const DICTION = [
+    { id: 'lips', lv: 1, t: 'Lip consonants', term: 'Bilabials: m, b, p', w: ['ma', 'me', 'mi', 'mo', 'mu'], rep: 2, B: .6, how: 'Close your lips fully for each m, then open them straight into the vowel. Lazy lips are the first thing that blurs words.' },
+    { id: 'tip', lv: 1, t: 'Tongue-tip consonants', term: 'Alveolars: d, t, l, n', w: ['da', 'de', 'di', 'do', 'du'], rep: 2, B: .6, how: 'Tap the ridge just behind your top teeth with the tip of your tongue, quickly, then let the vowel ring. Your jaw stays loose and still.' },
+    { id: 'air', lv: 1, t: 'Air consonants', term: 'Fricatives: f, v, s, z', w: ['fa', 'va', 'sa', 'za'], rep: 3, B: .6, how: 'f and s are air only; v and z have voice in them. Keep each one short, so the vowel still starts on the beat.' },
+    { id: 'finals', lv: 1, t: 'Final consonants', term: 'Finish every word', w: ['bed', 'cat', 'top', 'sit', 'dog', 'hope', 'map', 'neck'], rep: 1, B: .9, mode: 'words', how: 'Sing each word on one note and finish it: let us hear the d, t, p, g and k at the end, short and light, with no "uh" added after it.' },
+    { id: 'back', lv: 2, t: 'Back-of-tongue consonants', term: 'Velars: g, k', w: ['ga', 'ge', 'gi', 'go', 'gu'], rep: 2, B: .5, how: 'The back of your tongue touches the soft palate for g, then lets go fast. The work is in the tongue, not in your neck or jaw.' },
+    { id: 'pairs', lv: 2, t: 'Voiced and voiceless pairs', term: 'p and b, t and d, k and g', w: ['pa', 'ba', 'ta', 'da', 'ka', 'ga'], rep: 2, B: .5, how: 'p, t and k are only air; b, d and g have voice in them. Make the difference clear, so "pear" never sounds like "bear".' },
+    { id: 'ptkl', lv: 2, t: 'Lips, tip and back of the tongue', term: 'Pa, ta, ka, la', w: ['pa', 'ta', 'ka', 'la'], rep: 4, B: .5, how: 'One syllable on each beat. Lips for pa, tongue tip for ta and la, back of the tongue for ka. Every consonant short and crisp.' },
+    { id: 'diph', lv: 2, t: 'Diphthongs', term: 'Two vowels in one syllable', w: ['day', 'high', 'boy', 'go', 'now'], rep: 2, B: .9, mode: 'words', how: 'Hold the first vowel for almost the whole note and move to the second only at the very end: day is "deh…ee", high is "hah…ee", go is "goh…oo".' },
+    { id: 'clusters', lv: 3, t: 'Consonant clusters', term: '2 or 3 consonants together', w: ['street', 'spring', 'crisp', 'strong', 'splash', 'tracks'], rep: 1, B: .9, mode: 'words', how: 'Every consonant counts: s-t-r in street, s-p-r in spring. Put them quickly just before the beat, so the vowel still lands on it.' },
+    { id: 'fast', lv: 3, t: 'Speed and agility', term: 'Pa, ta, ka, fast', w: ['pa', 'ta', 'ka'], rep: 8, B: .25, how: '24 syllables, 4 a second. Keep every consonant. If they start to smear, the speed is too high for now: try again a little slower in your head.' },
+    { id: 'fox', lv: 3, t: 'Clear words on one note', term: 'Sung text', line: 'The quick brown fox jumps over the lazy dog', syl: ['The', 'quick', 'brown', 'fox', 'jumps', 'o', 'ver', 'the', 'la', 'zy', 'dog'], B: .45, how: 'Sing the whole sentence on one note, one syllable on each beat. Someone at the back of the room should understand every word.' },
+    { id: 'link', lv: 3, t: 'Word linking', term: 'Legato: a smooth line with clear words', line: 'An apple and an orange', syl: ['An', 'ap', 'ple', 'and', 'an', 'or', 'ange'], B: .5, mode: 'legato', how: 'Carry the end of each word into the next: an_apple_and_an_orange. The consonants stay clear, but the sound does not stop until the end.' }
+  ];
+  function judgeDiction(d, x, N) {
+    if (d.mode === 'words') {
+      const w = Vocal.words(x); if (w.n < 2) return { ok: false }; const fin = w.fin.filter(Boolean).length, near = Math.abs(w.n - N) <= Math.max(1, N * .15), ends = d.id === 'finals' || d.id === 'clusters';
+      return { ok: true, good: near && (!ends || fin >= w.n * .7), h: near ? `We heard ${w.n} words, one on each beat.` : w.n < N ? `We heard ${w.n} words, not ${N}. Some ran together.` : `We heard ${w.n} sounds, more than the ${N} words.`,
+        fix: ends ? (fin >= w.n * .7 ? `We heard the ending of ${fin} of ${w.n} words.` : `We only heard the ending of ${fin} of ${w.n} words.`) : '',
+        d: ends && fin < w.n * .7 ? 'Finish each word with a small, light release of the last consonant: bed-d, cat-t. Not a new syllable, just the sound.' : d.id === 'diph' ? 'Now sing them slower, and keep the second vowel to the last moment of each note.' : 'Clear. Now sing it a little faster, without losing an ending.' };
+    }
+    if (d.mode === 'legato') {
+      const l = Vocal.legato(x), s = Vocal.syllables(x); if (!l.ok) return { ok: false }; const smooth = l.share >= .7 && l.breaks <= 1;
+      return { ok: true, good: smooth, h: smooth ? 'Your line kept going from start to end.' : `Your line broke ${l.breaks} time${l.breaks === 1 ? '' : 's'}.`, fix: `The sound kept going ${Math.round(100 * l.share)}% of the time, first word to last.`,
+        d: smooth ? 'Smooth. Now make the consonants a little crisper without breaking the line.' : 'Do not stop the sound between words. Join the last sound of a word to the first of the next, as if the line were one long word.' , syl: s.n };
+    }
+    const q = Vocal.diction(x, N); if (!q.ok) return { ok: false };
+    return { ok: true, good: Math.abs(q.n - N) <= Math.max(1, N * .1) && q.dip >= 7, h: q.h, d: q.d };
+  }
+  return { LIST, GROUPS, DICTION, judgeDiction, name, isBeta, record, pcm, fromPts, noteFor, hearNote, busy, stopBtn, report, toneBox, listenBtn, wireListen, canvas };
 })();
 
 /* ---- the little things that make a win feel like one (version 5.0) ---- */
@@ -210,15 +240,26 @@ const LabScreens = {
         more: `<div class="vw done" style="margin-top:14px">${V5.map(([v], i) => `<div class="${q.heard[i] === v ? 'ok' : 'no'}"><b>${v}</b><span class="sm">${q.heard[i] === v ? 'Clear' : q.heard[i] ? 'Like ' + q.heard[i] : 'Not heard'}</span></div>`).join('')}</div>` });
     });
   },
-  /* ---- diction (BETA) ---- */
-  diction() {
-    const W = ['pa', 'ta', 'ka', 'la'], N = 16, B = .5; let rec = null; leave = () => rec && rec.stop();
-    show(`${back('lab')}<h1 style="font-size:36px">Diction. <i class="tag">Beta</i></h1><p class="say">Pa, ta, ka, la.</p><p class="mute" style="margin:14px 0">Say or sing one syllable on each beat as it lights up, 16 in all. Make every consonant short and crisp.</p><div class="vw" id="vw">${W.map(v => `<div><b>${v}</b></div>`).join('')}</div><button class="btn" id="go1" style="margin-top:16px">Start</button>`, { bare: true });
+  /* ---- diction (BETA): 12 drills, Beginner to Advanced (5.1, Joshua 30 December 2026: "more exercises, from simple to difficult, not only tongue twisters").
+     Standard voice pedagogy: consonants quick and clear, vowels long (Miller, The Structure of Singing, 1986); final consonants heard, diphthongs on the first vowel with the second at the very end,
+     words linked into a smooth line (Marshall, The Singer's Manual of English Diction, 1953); syllables as fast as they stay clear (diadochokinesis, pa-ta-ka: Fletcher 1972).
+     Checked with Vocal.diction (syllables), Vocal.words (words and their endings) or Vocal.legato (a line that keeps sounding). Advice only. ---- */
+  diction(a) {
+    const D = Lab.DICTION, done = disk.get('.dic') || {};
+    if (a === undefined || !D[+a]) {
+      const row = (d, i) => `<button class="set" data-go="diction/${i}"><span class="grow">${esc(d.t)}<br><span class="sm mute" style="font-weight:400">${esc(d.term)}</span></span>${done[d.id] ? '<span class="val">Done</span>' : ''}${ic('<path d="M9 5l7 7-7 7"/>', 18, 2.4)}</button>`;
+      return show(`${back('lab')}<h1 style="font-size:36px">Diction. <i class="tag">Beta</i></h1><p class="say">Clear words, from simple to hard.</p><p class="mute" style="margin:12px 0 4px">Start at Beginner. Speak each drill once, then sing it on one easy note. Move up when the words stay clear.</p>
+      ${['Beginner', 'Intermediate', 'Advanced'].map((g, k) => `<h3 class="sh">${g}</h3><div class="sets">${D.map((d, i) => d.lv === k + 1 ? row(d, i) : '').join('')}</div>`).join('')}`, { bare: true });
+    }
+    const i = +a, d = D[i], cells = d.syl || d.w, N = d.syl ? d.syl.length : d.w.length * (d.rep || 1), B = d.B; let rec = null; leave = () => rec && rec.stop();
+    show(`${back('diction')}<p class="hand" style="font-size:20px;color:var(--rust)">${['Beginner', 'Intermediate', 'Advanced'][d.lv - 1]} · ${i + 1} of ${D.length}</p><h1 style="font-size:34px">${esc(d.t)}. <i class="tag">Beta</i></h1><p class="say">${esc(d.line || d.term)}</p><p class="mute" style="margin:14px 0">${esc(d.how)}</p><p class="sm mute" style="margin:-6px 0 14px">${N} ${d.mode === 'words' ? 'words' : 'syllables'}, one on each beat as it lights up${d.rep > 1 ? `, ${d.rep} times round` : ''}.</p><div class="vw" id="vw">${cells.map(v => `<div><b style="font-size:${v.length > 4 ? 20 : 26}px">${esc(v)}</b></div>`).join('')}</div><button class="btn" id="go1" style="margin-top:16px">Start</button>`, { bare: true });
     on('#go1', async () => {
-      $('#go1').disabled = true; const cells = [...view.querySelectorAll('#vw div')]; rec = Lab.record(N * B + 1.2, t => { const k = Math.floor((t - .8) / B); cells.forEach((e, i) => e.classList.toggle('on', k >= 0 && k < N && k % 4 === i)); }); const r = await rec.end; leave = null; if (r.err) return noMic(r.err);
-      Lab.busy('Counting your syllables…'); const x = await Lab.pcm(r.blob), q = x ? Vocal.diction(x, N) : { ok: false };
-      if (!q.ok) return Lab.report({ id: 'diction', beta: 1, h: 'We could not hear the syllables.', drill: 'Say them a little louder, one on each beat.' });
-      Lab.report({ id: 'diction', beta: 1, h: q.h, drill: q.d, blob: r.blob, ctx: 'Diction drill: pa ta ka la, 16 syllables in time' });
+      $('#go1').disabled = true; const el = [...view.querySelectorAll('#vw div')]; rec = Lab.record(N * B + 1.2, t => { const k = Math.floor((t - .8) / B); el.forEach((e, j) => e.classList.toggle('on', k >= 0 && k < N && k % cells.length === j)); }); const r = await rec.end; leave = null; if (r.err) return noMic(r.err);
+      Lab.busy(d.mode === 'words' ? 'Listening to your words…' : 'Counting your syllables…'); const x = await Lab.pcm(r.blob), q = x ? Lab.judgeDiction(d, x, N) : { ok: false };
+      if (!q.ok) return Lab.report({ id: 'diction', beta: 1, h: 'We could not hear the drill clearly.', drill: 'Say it a little louder, one on each beat, with the phone close.', again: `diction/${i}` });
+      if (q.good) { done[d.id] = 1; disk.set('.dic', done); }
+      Lab.report({ id: 'diction', beta: 1, h: q.h, fix: q.fix, drill: q.d, blob: r.blob, again: `diction/${i}`, ctx: `Diction drill (${d.t}): ${d.line || d.w.join(' ')}, ${N} in time`,
+        more: D[i + 1] ? `<button class="btn line" data-go="diction/${i + 1}" style="margin-top:14px">Next drill: ${esc(D[i + 1].t)}</button>` : '' });
     });
   },
   /* ---- 8 and 10. a performance video ---- */

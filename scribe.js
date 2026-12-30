@@ -5,7 +5,8 @@
 'use strict';
 const Scribe = (() => {
   const V = typeof Voice !== 'undefined' ? Voice : require('./voice.js'), HOP = .01, SR = 16000;
-  const P = { sig: 0.7, cap: 1.92, pen: 13.815, near: 11.938, gapc: 0.359, uv: 2, minseg: 8, dip: 0.701, short: 6, tin: 0.547, tw: 3.195, tdrift: 28.555, q: 4, odd: 0.006, tr: 0.067, s: .28, lm: .25, dr: 3, chrom: .6 };
+  const P = { sig: 0.7, cap: 1.92, pen: 13.815, near: 11.938, gapc: 0.359, uv: 2, minseg: 8, dip: 0.701, short: 6, tin: 0.547, tw: 3.195, tdrift: 28.555, q: 4, odd: 0.006, tr: 0.067, s: .28, lm: .25, dr: 3, chrom: .6, ql: .1, lone: 25, blip: 8, sg: 60, sd: .85, far1: 9, far2: 12, farq: .5 };
+  if (typeof process !== 'undefined' && process.env && process.env.SCRIBE_P) Object.assign(P, JSON.parse(process.env.SCRIBE_P));   /* for tuning in the tests only */
   const SURE = 6;
   const LM = [[48,60,55,59,40,53,58,26,58,22,47,17,18,57,16,50,21,39,60,34,60,46,59,55,42],[60,49,60,57,52,59,46,58,30,36,31,21,28,6,41,29,43,57,53,59,50,60,58,60,53],[56,60,57,56,60,36,60,45,55,23,12,48,21,43,13,31,56,33,60,45,58,50,51,59,52],[58,60,58,60,57,60,60,42,48,23,41,12,17,32,15,59,31,47,58,56,59,53,60,60,60],[55,59,60,45,59,42,60,53,18,58,13,56,23,18,42,20,51,31,60,54,37,60,57,60,55],[56,60,53,60,48,58,47,45,60,19,37,10,25,56,15,53,29,56,51,49,60,49,60,57,54],[56,60,60,50,60,58,57,60,35,58,23,40,35,5,27,25,57,46,46,60,52,60,51,60,60],[52,60,56,60,48,37,60,37,51,17,18,41,18,50,17,54,32,23,60,41,59,39,48,60,48],[60,58,60,57,52,60,53,59,31,32,47,20,34,5,36,31,43,60,60,53,54,54,60,60,60],[50,60,57,50,60,43,60,37,31,49,11,39,19,46,16,25,58,37,60,38,45,59,50,59,45],[57,60,52,60,41,48,57,37,59,22,29,16,18,40,16,54,32,23,46,44,60,41,57,60,54],[58,57,60,55,60,50,55,59,20,46,14,59,34,9,58,24,60,43,52,60,45,60,56,60,59]];   /* how rarely one sol-fa note is followed by another: rows doh to te, columns 12 down to 12 up */
   const KW = [5.84,-3.2,-1.35,-0.05,2.84,-4.38,-4.59,5.11,-1.74,1.79,-5.17,-2.51,0.3,-3.13,2.45,0.6,2.87,2.76,-2.75,1.75,-0.91,-0.6,-3.54,1.66,0.56,0.01,-0.03,-0.38,0.08,-0.15,-0.29,-0.29,-0.4,0.09,-0.37,0.01,-0.0,-0.06,-0.2,0.11,0.4,-0.09,-0.24,0.02,-0.09,-0.06,0.14,0.11,0.43,-0.64,0.14,0.22,-0.38,0.05,-0.43,0.43,-0.3,0.11,0.22,-0.07,-0.48,0.43,0.99,1.43,3.65,-1.79,1.2,4.07,-0.67,0.85,-0.71,1.72,-0.15,-3.0,-2.07,-2.16,-0.52,-0.63,-0.83,1.26,0.05,-0.05,-4.12,-1.46,1.41,-1.21,0.64,0.21,1.7,0.22,-1.83,1.0,-0.71,-0.64,-3.82,3.49,-1.25,-0.17,0.56,1.2,-0.36,1.76,-0.69,1.34,-1.87,-1.69,-1.77,-1.44,3.18,-0.79,1.02,-1.07,-0.03,0.27,-0.15,2.48,2.56,3.48,-0.68,0.92,-2.5,-0.82,0.94,1.4,2.58,0.79,1.79,0.63,0.19,-0.04,-3.19,0.33,1.45,-2.32,-2.02,-0.92,-2.33,0.71,-1.1,-1.68,-0.48,-1.02,-2.1,-1.43,0.5,-0.79,1.5,1.5,3.23,1.19,-2.99,0.44,-1.0,-0.45,-1.89,1.11,-1.25,-0.9,-0.46,-0.96,0.53,-0.33,-1.65,1.36,-0.91,3.2,-0.84,-0.02,0.38,-2.11,-2.43,-1.12,4.13,0.95,-1.92,2.18,2.16,2.0,-1.43,2.7,-2.56,-2.48,-1.35,6.61,-0.01,-4.36,-1.87,-2.6,-2.39,-4.92,2.75,-0.38,1.32,-1.1,1.0,-0.82,1.07,1.25,0.28,2.81,1.08,1.19,0.54,-1.15,0.63,0.28,0.18,-0.8,-1.79,2.23,0.36,0.41,-0.2,-3.19,1.36,-1.03];
@@ -16,9 +17,9 @@ const Scribe = (() => {
   }
   /* one point every 10 ms. tick: called now and then so the screen can move */
   async function track(x, tick) {
-    const L = 1300, hop = SR * HOP, N = Math.max(0, Math.floor((x.length - L) / hop)), f = new Float32Array(N), r = new Float32Array(N); let top = 0; for (let i = 0; i < x.length; i += 7) top = Math.max(top, Math.abs(x[i])); const up = top > .001 ? Math.min(40, .7 / top) : 1, b = new Float32Array(L);
-    for (let i = 0; i < N; i++) { const o = i * hop; for (let j = 0; j < L; j++) b[j] = x[o + j] * up; const p = V.pitch(b, SR); f[i] = p.f ? V.midi(p.f) : 0; r[i] = p.rms; if (tick && i % 400 === 0) await tick(i / N); }
-    return { f, r };
+    const L = 1300, hop = SR * HOP, N = Math.max(0, Math.floor((x.length - L) / hop)), f = new Float32Array(N), r = new Float32Array(N), c = new Float32Array(N); let top = 0; for (let i = 0; i < x.length; i += 7) top = Math.max(top, Math.abs(x[i])); const up = top > .001 ? Math.min(40, .7 / top) : 1, b = new Float32Array(L);
+    for (let i = 0; i < N; i++) { const o = i * hop; for (let j = 0; j < L; j++) b[j] = x[o + j] * up; const p = V.pitch(b, SR); f[i] = p.f ? V.midi(p.f) : 0; r[i] = p.rms; c[i] = p.clarity || 0; if (tick && i % 400 === 0) await tick(i / N); }
+    return { f, r, c };
   }
   const med = V.median;
   function clean({ f, r }) {
@@ -51,7 +52,21 @@ const Scribe = (() => {
     for (const n of l) { const a = n.a + (n.t || 0), b = n.b - (n.e || 0), len = b - a, v = []; for (let k = a + Math.floor(len * P.tr); k < b - Math.floor(len * .1); k++) if (p[k] && Math.abs(p[k] - n.c) < 1.2) v.push(p[k]); n.p = v.length ? med(v) : n.c; }
     /* 1 or 2 short notes an octave away from everything around them are the ear slipping. A singer who really leaps an octave stays there or lands on a long note */
     for (let k = 1; k < l.length; k++) for (let c = 2; c >= 1; c--) { const g = l.slice(k, k + c), A = l[k - 1], Z = l[k + c]; if (g.length < c || !Z || g.reduce((t, n) => t + n.b - n.a, 0) > 90) continue; const m = med(g.map(n => n.p)), d = m > A.p ? 12 : -12; if (Math.abs(m - A.p) >= 8 && Math.abs(m - Z.p) >= 8 && (m - A.p) * (m - Z.p) > 0 && Math.abs(m - d - A.p) <= 4.5 && Math.abs(m - d - Z.p) <= 4.5) { g.forEach(n => { n.p -= d; n.c -= d; }); break; } }
-    return l;
+    return tidy(l, r);
+  }
+  /* 5.1 (Joshua, 30 December 2026: notes from the air, and too many notes). What a listener would write down, not every wobble:
+     - a short, quiet blip on its own, far from any singing, is breath or room noise, not a note
+     - a quiet note far below or above where this singer sings is a door, a fan or a snore
+     - 1 held note that the pitch finder loses for a moment while the voice stays loud is still 1 note (the main cause of extra notes in the hymn tests)
+     Tested in source/test_scribe_noise.js: real singing, 180 real room sounds (ESC-50) and 72 sung lines whose notes are known (ACE-Opencpop). */
+  function tidy(l, r) {
+    if (!l.length) return l; const loud = [...r].sort((a, b) => a - b), top = loud[Math.floor(loud.length * .9)] || 0, lv = n => { const v = []; for (let k = n.a; k < n.b; k++) v.push(r[k]); return med(v); }, len = n => n.b - n.a;
+    let o = l.filter((n, i) => { const pv = l[i - 1], nx = l[i + 1], alone = (!pv || n.a - pv.b > P.lone) && (!nx || nx.a - n.b > P.lone); return lv(n) >= top * P.ql && !(alone && len(n) < P.blip); });
+    const mid = med(o.filter(n => len(n) >= 15).map(n => n.p)); if (mid) o = o.filter(n => !((n.p - mid < -P.far1 || n.p - mid > P.far2) && lv(n) < top * P.farq));
+    const q = []; for (const n of o) { const pv = q[q.length - 1];
+      if (pv && Math.abs(pv.p - n.p) < .5 && n.a - pv.b < P.sg) { let lo = 1e9; for (let x = pv.b - 2; x < n.a + 2; x++) lo = Math.min(lo, r[x] === undefined ? 1e9 : r[x]); if (lo > P.sd * Math.min(lv(pv), lv(n))) { pv.p = (pv.p * len(pv) + n.p * len(n)) / (len(pv) + len(n)); pv.b = n.b; continue; } }
+      q.push(n); }
+    return q;
   }
   /* to whole semitones. The singer's own tuning may wander, but only slowly: it is followed in steps of 5 cents. Gives back how far it went, in cents */
   function semis(l, doh) {

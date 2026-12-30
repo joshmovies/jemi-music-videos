@@ -234,6 +234,22 @@ const Vocal = (() => {
     return { ok: true, beta: true, ...s, want, score, h, d };
   }
 
+  /* 5.1: words and their last consonants. A word is a stretch with a pitch (the vowel and voiced consonants); a final consonant that is let go (the t of "cat", the k of "neck")
+     shows as a short burst of noise with no pitch right after it (Fant 1960; Marshall, The Singer's Manual of English Diction, 1953: "the final consonant must be heard"). BETA. */
+  function words(x) {
+    const F = frames(x), n = F.r.length, z = new Float32Array(n); for (let i = 0; i < n; i++) { const o = i * HOP; let c = 0; for (let j = 1; j < 400 && o + j < x.length; j++) if ((x[o + j] >= 0) !== (x[o + j - 1] >= 0)) c++; z[i] = c / 400; }
+    const top = loudRef(F.r), floor = pct(Array.from(F.r), .1) || 1e-6, body = i => F.r[i] > top * .1 && z[i] < .2, runs = []; let a = -1, gap = 0;
+    for (let i = 0; i <= n; i++) { if (i < n && body(i)) { if (a < 0) a = i; gap = 0; } else if (a >= 0) { if (++gap >= 6 || i === n) { const b = i - gap + 1; if (b - a >= 6) runs.push({ a, b }); a = -1; gap = 0; } } }
+    const fin = runs.map((w, k) => { const nx = k + 1 < runs.length ? runs[k + 1].a : n, end = Math.min(w.b + 20, nx < n ? Math.floor((w.b + nx) / 2) : n);   /* the next word's first consonant belongs to the next word */ let pk = 0; for (let i = w.a; i < w.b; i++) pk = Math.max(pk, F.r[i]); let c = 0; for (let i = Math.max(w.a, w.b - 3); i < end; i++) if (z[i] >= .2 && F.r[i] > pk * .02 && F.r[i] > floor * 4) c++; return c >= 2; });
+    return { n: runs.length, fin, at: runs.map(w => +(w.a / 100).toFixed(2)) };
+  }
+  /* legato with clear words: the share of the line, first sound to last, that keeps singing. Gaps are where the line breaks (Miller 1986: consonants quick, vowels long). */
+  function legato(x) {
+    const F = frames(x), s = sung(F, .06), on = s.map((v, i) => v ? i : -1).filter(i => i >= 0); if (on.length < 30) return { ok: false };
+    const a = on[0], b = on[on.length - 1], share = on.length / (b - a + 1); let breaks = 0, gap = 0; for (let i = a; i <= b; i++) { if (s[i]) { if (gap >= 15) breaks++; gap = 0; } else gap++; }
+    return { ok: true, share: +share.toFixed(2), breaks };
+  }
+
   /* ---- 3. runs and riffs: a singer's own riff ---- */
   const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], 'major pentatonic': [0, 2, 4, 7, 9], 'minor pentatonic': [0, 3, 5, 7, 10], blues: [0, 3, 5, 6, 7, 10] };
   /* l: notes from Scribe ({ m, p, at, len }). F: the pitch frames, to see how steady each note was */
@@ -288,6 +304,6 @@ const Vocal = (() => {
   /* the pitch frames of a recording in the shape Voice.scoreFree expects: { t, f, rms } every 10 ms */
   const pts = x => { const F = frames(x); return Array.from(F.f, (f, i) => ({ t: F.t(i), f, rms: F.r[i] })); };
 
-  return { SR, frames, loudness, swell, dynamicsNote, onsets, onsetReport, toneOf, tone, TONE, registers, formants, vowels, VOW, syllables, diction, riff, against, band: band8, pts, spectrum, fft, med, pct };
+  return { SR, frames, loudness, swell, dynamicsNote, onsets, onsetReport, toneOf, tone, TONE, registers, formants, vowels, VOW, syllables, diction, words, legato, riff, against, band: band8, pts, spectrum, fft, med, pct };
 })();
 if (typeof module !== 'undefined') module.exports = Vocal;

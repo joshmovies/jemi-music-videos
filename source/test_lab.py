@@ -24,6 +24,15 @@ try:
     ok('5 checks are Beta',q.evaluate("Lab.LIST.filter(x=>x.beta).length")==5)
     for s in ['swell','onset','myriff','mysong','siren','vowels','diction','perform','side']:
       q.evaluate(f"go('{s}')"); q.wait_for_timeout(250); ok(f'{s} opens',len(txt(q))>40 and not errs,errs); q.screenshot(path=str(OUT/f'2_{s}.png'),full_page=True); q.evaluate("go('lab')")
+    # diction: 12 drills in 3 levels, each opens (5.1)
+    q.evaluate("go('diction')"); q.wait_for_timeout(250); t=txt(q); ok('diction lists 12 drills, Beginner to Advanced',q.evaluate("Lab.DICTION.length")==12 and all(g in t for g in ['Beginner','Intermediate','Advanced']) and all(d['t'] in t for d in q.evaluate("Lab.DICTION")),t[:300]); q.screenshot(path=str(OUT/'2_diction_list.png'),full_page=True)
+    ok('4 drills at each level',[q.evaluate(f"Lab.DICTION.filter(d=>d.lv==={k}).length") for k in (1,2,3)]==[4,4,4])
+    for i in range(12):
+      q.evaluate(f"go('diction/{i}')"); q.wait_for_timeout(150); t=txt(q); d=q.evaluate(f"Lab.DICTION[{i}]")
+      ok(f"drill {i+1} opens: {d['t']}",d['t'] in t and f"{i+1} of 12" in t and q.locator('#vw div').count()==len(d.get('syl') or d['w']) and not errs,t[:200])
+    q.screenshot(path=str(OUT/'2_diction_drill.png'),full_page=True)
+    q.evaluate("Lab.report({id:'diction',beta:1,h:'We heard 10 syllables. That is right.',drill:'Now faster.',again:'diction/3',more:'<button class=\"btn line\" data-go=\"diction/4\">Next drill</button>'})"); q.wait_for_timeout(200)
+    q.click('text=Do it again'); q.wait_for_timeout(200); ok('Do it again goes back to the same drill','Final consonants' in txt(q))
     # a scored result and a Beta result
     q.evaluate("Lab.report({id:'swell',score:72,h:'A good swell.',drill:'Again on ee.'})"); q.wait_for_timeout(300); ok('a scored check gives points and keeps the score','72' in txt(q) and q.evaluate("S.best.swell")==72,txt(q)[:300]); q.screenshot(path=str(OUT/'3_scored.png'),full_page=True)
     q.evaluate("Lab.report({id:'vowels',beta:true,h:'4 of your 5 vowels were clear.',drill:'Sing oo with rounder lips.'})"); q.wait_for_timeout(300); ok('a Beta check says advice only and keeps no score','advice only' in txt(q) and q.evaluate("S.best.vowels")==None,txt(q)[:300])

@@ -42,6 +42,12 @@ const res = []; const row = (check, kind, right, of, note = '') => { res.push({ 
   /* 7b diction: counting the sung syllables ("yah" 5 times, "hoo" 3 times) */
   { let r = 0; const g = []; for (const [n, want] of [['sl-f-yah5', 5], ['sl-m-yah5', 5], ['sl-f-hoo3', 3], ['sl-m-hoo3', 3]]) { const k = Vocal.syllables(rd(n)).n; if (k === want) r++; g.push(`${n.replace('sl-', '')}:${k}`); }
     row('Diction: counts syllables (Beta)', 'real', r, 4, g.join(' ')); }
+  /* 7c diction drills (5.1): a line that keeps sounding (real runs and held notes) against the same singer's words with gaps; and words counted */
+  { const cat = (...l) => { const g = new Float32Array(SR * .45), a = []; for (const x of l) a.push(g, x); a.push(g); const o = new Float32Array(a.reduce((s, b) => s + b.length, 0)); let k = 0; for (const b of a) { o.set(b, k); k += b.length; } return o; };
+    let r = 0, w = 0; const g = []; for (const s of ['f', 'm']) { for (const n of ['run_mid', 'run_slow', 'hoo_long']) { const l = Vocal.legato(rd(`sl-${s}-${n}`)); if (l.ok && l.share >= .7 && l.breaks <= 1) r++; g.push(`${s}-${n}:${l.share}`); }
+      const ch = cat(rd(`sl-${s}-mah`), rd(`sl-${s}-hah`), rd(`sl-${s}-yah`), rd(`sl-${s}-hey1`)), l = Vocal.legato(ch); if (l.ok && !(l.share >= .7 && l.breaks <= 1)) r++; g.push(`${s}-gaps:${l.share}`);
+      if (Vocal.words(ch).n === 4) w++; if (Vocal.words(rd(`sl-${s}-hoo3`)).n === 3) w++; }
+    row('Diction: smooth line (Beta)', 'real', r, 8, g.join(' ')); row('Diction: counts words (Beta)', 'real', w, 4); }
   /* 8 band behind the voice: a sung phrase alone, and the same phrase over a made backing (piano chords from the app's own piano note and a bass line) */
   { const v = join(...['ah', 'eh', 'run_mid', 'oh', 'yah', 'oo', 'run_slow'].map(k => rd('sl-f-' + k))).x, p = rd('piano-1'), n = v.length, back = new Float32Array(n), at = (src, rate, off, g) => { for (let i = 0; off + i < n && i * rate < src.length - 1; i++) back[off + i] += g * src[Math.floor(i * rate)]; };
     for (let t = 0, k = 0; t < n; t += SR, k++) { for (const st of [0, 4, 7]) at(p, Math.pow(2, (st + (k % 2 ? 5 : 0)) / 12), t, .35); for (let i = 0; i < SR && t + i < n; i++) back[t + i] += .5 * Math.sin(2 * Math.PI * (k % 2 ? 87.3 : 65.4) * i / SR) * Math.exp(-i / SR * 2); }
@@ -49,6 +55,6 @@ const res = []; const row = (check, kind, right, of, note = '') => { res.push({ 
     if (a.ok && !a.band) r++; if (b.ok && b.band) r++; if (c.ok && c.band) r++;
     const w = o => o.ok ? (o.band ? 'band' : 'no band') : 'no answer'; row('Band behind the voice', 'real+made', r, 3, `alone: ${w(a)}, over backing: ${w(b)}, over a quiet backing: ${w(c)}`); }
   console.log('\nPosture, breathing from the side and stage presence use the camera; test_lab.py checks they run. They have no labelled videos, so they stay Beta.');
-  const floor = { 'Dynamics (swell)': 3, 'Clean onsets': 7, 'Own song against melody': 3, 'Tone: breathy (Beta)': 12, 'Registers: finds the crack (Beta)': 4, 'Vowels (Beta)': 9, 'Band behind the voice': 3, 'Diction: counts syllables (Beta)': 3, 'Riffs: clean beats smeared': 3 };
+  const floor = { 'Dynamics (swell)': 3, 'Clean onsets': 7, 'Own song against melody': 3, 'Tone: breathy (Beta)': 12, 'Registers: finds the crack (Beta)': 4, 'Vowels (Beta)': 9, 'Band behind the voice': 3, 'Diction: counts syllables (Beta)': 3, 'Diction: smooth line (Beta)': 8, 'Diction: counts words (Beta)': 4, 'Riffs: clean beats smeared': 3 };
   const bad = res.filter(q => floor[q.check] !== undefined && q.right < floor[q.check]); console.log(bad.length ? 'FAILED ' + bad.map(q => q.check).join(', ') : 'ALL PASSED'); process.exit(bad.length ? 1 : 0);
 })();
